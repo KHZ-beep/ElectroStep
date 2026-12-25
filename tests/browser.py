@@ -42,6 +42,24 @@ with tempfile.TemporaryDirectory(dir=temp) as folder, sync_playwright() as pw:
         assert page.is_visible("#reviewExport"), page.inner_text("#issues")
         assert page.is_disabled("#reviewExport")
         page.click("#reviewCancel")
+    preset("cycle")
+    assert page.locator(".loop-frame").count() == 0
+    preset("liRate")
+    badges = page.locator(".loop-badge")
+    assert badges.all_text_contents() == ["循环 " + c for c in "ABCDE"]
+    page.evaluate("selectNode(steps[4].id); steps[4].targetId=steps[1].id; render()")
+    assert page.locator(".loop-frame").first.evaluate("el=>el.offsetTop") == 198
+    page.evaluate("moveLoopEnd(steps[4].id,steps[2].id);render()")
+    assert page.locator(".loop-frame").first.evaluate("el=>el.offsetHeight") == 326
+    badges.first.click()
+    assert page.evaluate("selectedIds.size") == 3
+    page.click("#copyStep")
+    page.click("#pasteStep")
+    assert badges.count() == 6
+    assert page.evaluate("steps[6].targetId===steps[4].id")
+    page.click("#deleteSelected")
+    assert badges.all_text_contents() == ["循环 " + c for c in "ABCDE"]
+    assert page.evaluate("loopLetter(27)") == "AA"
     check_blocked("steps[0].seconds=18000", "36000")
     check_blocked("settings.maxI=0.01", "量程")
     check_blocked("settings.protection.current_max_mA=2", "不能写入")

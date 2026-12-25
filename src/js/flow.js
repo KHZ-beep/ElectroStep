@@ -27,7 +27,54 @@ function svg(tag, attrs) {
   Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
   return e;
 }
+function loopLetter(n) {
+  let label = "";
+  while (n > 0) {
+    n--;
+    label = String.fromCharCode(65 + (n % 26)) + label;
+    n = Math.floor(n / 26);
+  }
+  return label;
+}
+
+// Keep group labels out of the protocol: they describe the current layout only.
+function drawLoopGroups() {
+  const layer = $("loopGroups");
+  layer.replaceChildren();
+  if (steps.filter((step) => step.type === "循环").length < 2) return;
+  let previous = -1, number = 0;
+  steps.forEach((loop, end) => {
+    if (loop.type !== "循环") return;
+    const start = Number(loop.start) - 1;
+    const valid = Number.isInteger(start) && start > previous && start < end;
+    previous = end;
+    const letter = loopLetter(++number);
+    const frame = document.createElement("div");
+    frame.className = "loop-frame";
+    const first = valid ? start : end;
+    frame.style.top = 96 + first * 112 - 10 + "px";
+    frame.style.height = (end - first) * 112 + 102 + "px";
+    const group = steps.slice(first, end + 1);
+    frame.classList.toggle("is-selected", group.every(s => selectedIds.has(s.id)));
+    const badge = document.createElement("button");
+    badge.type = "button";
+    badge.className = "loop-badge";
+    badge.textContent = "循环 " + letter;
+    badge.title = valid
+      ? "选中第 " + (start + 1) + "–" + (end + 1) + " 步 · 共 " + loop.count + " 次"
+      : "请重新设置循环起点";
+    if (!valid) frame.classList.add("is-invalid");
+    badge.onclick = () => {
+      selectedIds = new Set(group.map(s => s.id));
+      selected = selectionAnchor = loop.id;
+      render();
+    };
+    frame.append(badge);
+    layer.append(frame);
+  });
+}
 function draw() {
+  drawLoopGroups();
   let h = 140 + steps.length * 112;
   $("canvas").style.height = h + "px";
   $("nodes").style.height = h + "px";
@@ -240,8 +287,9 @@ function palette() {
       let s = blank(t);
       if (t === "循环") {
         s.count = 3;
-        s.start = 1;
-        s.targetId = steps[0]?.id;
+        const first = steps.slice(0, i).map(step => step.type).lastIndexOf("循环") + 1;
+        s.start = first < i ? first + 1 : "";
+        s.targetId = first < i ? steps[first].id : null;
       }
       steps.splice(Math.max(0, i), 0, s);
       selected = s.id;
