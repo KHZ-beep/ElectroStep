@@ -1,0 +1,38 @@
+{
+  "format": "electrostep-plan",
+  "version": 3,
+  "preset": "cycle",
+  "name": "Demo-60s",
+  "settings": {
+    "mode": "direct",
+    "qmode": "direct"
+  },
+  "steps": [
+    {
+      "id": "1",
+      "type": "静置",
+      "unit": "mA",
+      "value": "",
+      "voltage": "",
+      "cutoff": "",
+      "q": "",
+      "seconds": 60,
+      "start": "",
+      "count": "",
+      "note": ""
+    },
+    {
+      "id": "2",
+      "type": "结束",
+      "unit": "mA",
+      "value": "",
+      "voltage": "",
+      "cutoff": "",
+      "q": "",
+      "seconds": "",
+      "start": "",
+      "count": "",
+      "note": ""
+    }
+  ]
+}

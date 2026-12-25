@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Run after build.py --web. Uses installed Chrome; never connects to a tester."""
+from pathlib import Path
+import json
+import math
+import os
+import tempfile
+import xml.etree.ElementTree as ET
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+temp = root / "temp"
+temp.mkdir(exist_ok=True)
+for key in ("TMP", "TMPDIR", "TEMP"):
+    os.environ[key] = str(temp)
+
+with tempfile.TemporaryDirectory(dir=temp) as folder, sync_playwright() as pw:
+    browser = pw.chromium.launch(channel="chrome", downloads_path=folder)
+    page = browser.new_page()
+    page.set_default_timeout(5000)
+    errors, downloads = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("download", lambda d: downloads.append(d))
+    page.goto((root / "dist/ElectroStep.html").as_uri())
+
+    def preset(key):
+        page.reload()
+        page.select_option("#preset", key)
+        page.click("#template")
+
+    def check_blocked(change, message):
+        preset("liRate")
+        page.evaluate(change)
+        page.click("#bottomXml")
+        assert page.is_visible("#review") and not page.is_visible("#reviewExport")
+        assert message in page.inner_text("#issues"), page.inner_text("#issues")
+        page.keyboard.press("Escape")
+
+    for key in ("cycle", "rates", "lili", "licu", "liRate", "ccd", "float"):
+        preset(key)
+        page.click("#quickXml")
+        assert page.is_visible("#reviewExport"), page.inner_text("#issues")
+        assert page.is_disabled("#reviewExport")
+        page.click("#reviewCancel")
+    check_blocked("steps[0].seconds=18000", "36000")
+    check_blocked("settings.maxI=0.01", "量程")
+    check_blocked("settings.protection.current_max_mA=2", "不能写入")
+    check_blocked("settings.protection.voltage_max_V=4;steps[0].protection={voltage_max_V:5}", "宽于全局")
+    assert not downloads
+    preset("liRate")
+    page.select_option("#geometry", "diameter")
+    page.fill("#electrodeSize", "10")
+    page.evaluate("settings.protection={voltage_max_V:5,voltage_min_V:-5}")
+    page.click("#quickXml")
+    page.check("#acceptRisk")
+    with page.expect_download() as result:
+        page.click("#reviewExport")
+    path = result.value.path()
+    xml = ET.fromstring(path.read_text("ascii"))
+    first = xml.find(".//Step1")
+    assert math.isclose(float(first.find("Limit/Main/Curr").get("Value")), math.pi / 40)
+    assert first.find("Limit/Main/Time").get("Value") == "36000000"
+    assert first.find("Protect/Main/Volt/Lower").get("Value") == "-50000"
+    page.evaluate("x=>readStepsXML(x,'test.xml')", path.read_text("ascii"))
+    page.evaluate("settings.protection.voltage_max_V=4.5")
+    reread = ET.fromstring(page.evaluate("buildStepsXML().xml"))
+    assert reread.find(".//Step1/Protect/Main/Volt/Upper").get("Value") == "45000"
+    page.set_input_files("#file", str(root / "examples/rest.json"))
+    page.wait_for_function("steps.length===2 && steps[0].seconds===60")
+    page.click("#saveMain")
+    page.check("#acceptRisk")
+    with page.expect_download() as result:
+        page.click("#reviewExport")
+    assert json.loads(result.value.path().read_text("utf8"))["steps"][0]["seconds"] == 60
+    assert len(downloads) == 2 and not errors, errors
+    browser.close()
+    print("Passed: presets, blocked exports, cancellation, physical units, XML, protection, JSON")

@@ -1,0 +1,252 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  /><title>ElectroStep</title
+  ><meta name="viewport" content="width=device-width,initial-scale=1" /><style>
+    /* STYLES */
+  </style>
+  <body>
+    <header>
+      <h1
+        style="
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          font:
+            650 23px Segoe UI,
+            sans-serif;
+        "
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 64 64"
+          width="42"
+          height="42"
+          role="img"
+          aria-label="ElectroStep"
+        >
+          <rect width="42" height="42" rx="15" fill="#102d48" />
+          <path
+            d="M46 15H17V49H46"
+            fill="none"
+            stroke="#f4fcff"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            stroke-width="5"
+          />
+          <path
+            d="M17 36H31V27H47"
+            fill="none"
+            stroke="#46e2bd"
+            stroke-width="5"
+            stroke-linejoin="round"
+          />
+          <circle cx="47" cy="27" r="4.5" fill="#46e2bd" /></svg
+        >ElectroStep
+      </h1>
+      <span class="muted" style="color: #bdd0e9">电池工步编辑器 · 离线版</span>
+      <div class="actions">
+        <button id="saveMain">保存方案</button
+        ><button class="xmlBtn" id="quickXml">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></svg
+          >导出工步 XML
+        </button>
+      </div>
+    </header>
+    <div id="exportNotice" role="status" hidden title="点击关闭"></div>
+    <main>
+      <section>
+        <div class="row">
+          <div>
+            <label>方案名称 <input id="name" value="电池循环测试" /></label
+            ><label
+              >电池方案
+              <select id="preset">
+                <option value="cycle">活性材料 · 循环</option>
+                <option value="rates">活性材料 · 倍率性能</option>
+                <option value="lili">Li/Li · 对称循环</option>
+                <option value="liRate">Li‖Li · 倍率</option>
+                <option value="ccd">Li‖Li · CCD 阶梯电流测试</option>
+                <option value="float">FLOAT TEST · 限流浮充计时</option>
+                <option value="licu">Li/Cu · 沉积/剥离</option>
+              </select></label
+            >
+          </div>
+          <div>
+            <button id="libraryBtn">我的模板</button
+            ><button id="load">打开 XML / JSON</button
+            ><input type="file" id="file" accept=".xml,.json" hidden />
+          </div>
+        </div>
+        <div id="library" hidden style="margin-top: 10px">
+          <input id="customName" placeholder="模板名称" maxlength="60" /><button
+            id="storePlan"
+          >
+            ＋ 保存当前流程为模板
+          </button>
+          <select id="customList" aria-label="我的模板"></select
+          ><button id="usePlan">载入</button
+          ><button id="removePlan">删除模板</button>
+          <p class="helper">
+            仅保存在当前浏览器。换电脑或移动工具前，请用“保存方案”备份
+            JSON。载入后直接编辑流程，套用内置模板会重新生成。
+          </p>
+        </div>
+        <div id="initial"><div id="initialFields"></div></div>
+        <details>
+          <summary>
+            模板、设备量程与全局保护 <span id="globalInfo"></span>
+          </summary>
+          <div id="config"></div>
+          <button id="template">套用模板</button>
+          <h3 style="margin-top: 14px">全局保护</h3>
+          <div id="globalProtection"></div>
+          <button id="syncVolt">将全局电压保护应用到全部工步</button>
+          <h3 style="margin-top: 14px">设备限制（可选，留空表示未核验）</h3>
+          <div id="limits"></div>
+          <p class="helper">
+            XML
+            导出时，全局电压保护也会写入每个充放电和静置工步。本步填写的同名值优先写入该步，全局值仍保留。电流、容量和温度保护仅可保存到方案，无法导出为
+            XML。
+          </p>
+        </details>
+      </section>
+      <div class="editor-layout">
+        <section>
+          <div class="row" style="margin-bottom: 10px">
+            <h3 style="margin: 0">
+              工步流程 <span id="selectionCount" class="muted"></span>
+            </h3>
+            <div>
+              <button id="copyStep">复制</button
+              ><button id="pasteStep">粘贴</button
+              ><button id="deleteSelected">删除</button
+              ><button id="check">校验</button
+              ><button id="add" hidden>添加</button>
+            </div>
+          </div>
+          <div style="margin-bottom: 8px">
+            <select
+              id="protectJump"
+              aria-label="查看工步保护"
+              style="max-width: 100%; color: #09665c; background: #effaf7"
+            ></select>
+          </div>
+          <div class="workspace">
+            <aside id="palette"></aside>
+            <div id="viewport">
+              <div id="canvas">
+                <svg id="links"></svg>
+                <div id="nodes"></div>
+              </div>
+            </div>
+          </div>
+          <p class="helper">
+            点击模块编辑 · 拖动红色两端调整循环 · Ctrl/⌘ 点击多选 · Shift 连选 ·
+            Ctrl+C / Ctrl+V 复制粘贴
+          </p>
+        </section>
+        <section class="inspector">
+          <h3 id="inspectorTitle">工步设置</h3>
+          <div id="heads" hidden></div>
+          <div id="rows"></div>
+          <details id="protectPanel">
+            <summary id="protectInfo"></summary>
+            <div id="stepProtection"></div>
+            <button id="inherit">本步恢复全局电压保护</button>
+          </details>
+        </section>
+      </div>
+      <section>
+        <div class="footer-row">
+          <div class="actions">
+            <button class="xmlBtn" id="bottomXml">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></svg
+              >导出工步 XML
+            </button>
+            <details class="exportMenu">
+              <summary>其他导出格式</summary>
+              <label
+                >用途
+                <select id="exportFormat">
+                  <option value="xml">兼容工步 XML v17</option>
+                  <option value="csv">工步核对表（CSV）</option>
+                  <option value="device">电流参数（JSON）</option>
+                  <option value="plan">可继续编辑的方案（JSON）</option>
+                </select></label
+              ><button id="exportMain">导出</button>
+              <p class="helper">
+                工步核对表和电流参数均为中间格式，不能直接导入设备软件。
+              </p>
+            </details>
+          </div>
+        </div>
+        <div hidden>
+          <button id="json"></button><button id="csv"></button
+          ><button id="deviceJson"></button>
+        </div>
+        <p id="status">从左侧添加工步，或展开顶部设置套用模板。</p>
+      </section>
+    <details id="licenseInfo">
+      <summary>ElectroStep · GPL-3.0-only · 开源许可与源码</summary>
+      <p>Copyright (C) 2026 ElectroStep contributors · 可依 GNU GPL 第 3 版修改和再分发。在法律允许范围内不提供担保。</p>
+      <a download="ElectroStep-Project.zip" href="data:application/zip;base64,SOURCE_ARCHIVE">保存本版对应源码</a>
+      <pre style="white-space:pre-wrap;overflow:auto;max-height:40vh">GPL_FULL_TEXT</pre>
+    </details></main>
+    <dialog id="review" aria-labelledby="reviewTitle">
+      <h2 id="reviewTitle"></h2>
+      <div id="issues" role="alert"></div>
+      <p id="reviewInfo"></p>
+      <div style="max-height: 32vh; overflow: auto">
+        <table>
+          <thead>
+            <tr>
+              <th>步号</th>
+              <th>工步</th>
+              <th>电流 / mA</th>
+              <th>截止或目标</th>
+              <th>保护</th>
+            </tr>
+          </thead>
+          <tbody id="previewRows"></tbody>
+        </table>
+      </div>
+      <label id="acceptLabel"
+        ><input type="checkbox" id="acceptRisk" />
+        我已核对工步、量程、接线及保护设置，了解以上风险</label
+      >
+      <div id="reviewActions">
+        <button id="reviewCancel" autofocus>返回修改</button
+        ><button id="reviewExport" disabled>确认导出</button>
+      </div>
+    </dialog>
+    <script>
+      /* SCRIPTS */
+    </script>
+  </body>
+</html>

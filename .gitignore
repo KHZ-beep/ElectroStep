@@ -1,0 +1,14 @@
+/dist/
+/sdk/
+/temp/
+/Data/
+*.zip
+*.exe
+*.dll
+*.xml
+*.csv
+*.log
+.env*
+__pycache__/
+.vscode/
+.idea/

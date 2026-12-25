@@ -1,0 +1,313 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+function field(k, label) {
+  let l = document.createElement("label");
+  l.textContent = label + " ";
+  let el = document.createElement("input");
+  el.dataset.key = k;
+  el.value = settings[k];
+  el.type = ["rates", "liSeq"].includes(k) ? "text" : "number";
+  if (el.type === "number") el.step = "any";
+  el.oninput = () => {
+    settings[k] = el.value;
+    render();
+  };
+  l.append(el);
+  return l;
+}
+function updateArea() {
+  const mode = settings.geometry || "area";
+  if (mode !== "area")
+    settings.area = positive(settings.sizeMm)
+      ? Math.PI *
+        (Number(settings.sizeMm) / (mode === "diameter" ? 20 : 10)) ** 2
+      : "";
+}
+function geometryEditor(parent) {
+  const modes = {
+    area: "面积 / cm²",
+    diameter: "直径 / mm",
+    radius: "半径 / mm",
+  };
+  const label = document.createElement("label"),
+    select = document.createElement("select"),
+    box = document.createElement("label"),
+    input = document.createElement("input"),
+    info = document.createElement("small");
+  label.textContent = "电极尺寸";
+  select.id = "geometry";
+  input.id = "electrodeSize";
+  input.type = "number";
+  input.step = "any";
+  input.min = "0";
+  for (const [key, title] of Object.entries(modes))
+    select.add(new Option(title, key));
+  select.value = settings.geometry || "area";
+  label.append(select);
+  function refresh() {
+    info.textContent = positive(settings.area)
+      ? "面积 " + Number(Number(settings.area).toPrecision(8)) + " cm²"
+      : "请输入有效尺寸";
+  }
+  select.onchange = () => {
+    const a = Number(settings.area);
+    settings.geometry = select.value;
+    if (select.value !== "area")
+      settings.sizeMm = positive(a)
+        ? Math.sqrt(a / Math.PI) * (select.value === "diameter" ? 20 : 10)
+        : "";
+    config();
+  };
+  box.textContent =
+    select.value === "area"
+      ? "有效面积 / cm²"
+      : select.value === "diameter"
+        ? "圆片直径 / mm"
+        : "圆片半径 / mm";
+  input.value = select.value === "area" ? settings.area : settings.sizeMm;
+  input.oninput = () => {
+    settings[select.value === "area" ? "area" : "sizeMm"] = input.value;
+    updateArea();
+    refresh();
+    render();
+  };
+  box.append(input);
+  refresh();
+  info.style.alignSelf = "center";
+  parent.append(label, box, info);
+}
+function config() {
+  updateArea();
+  let initial = $("initialFields");
+  initial.replaceChildren();
+  geometryEditor(initial);
+  [
+    ["capacity", "额定比容量 / (mAh/g)"],
+    ["mass", "活性物质质量 / mg"],
+    ["q", "初始容量值"],
+    ["record", "全局记录间隔 / s"],
+  ].forEach(([k, l]) => initial.append(field(k, l)));
+  let qlabel = document.createElement("label");
+  qlabel.textContent = "容量单位 ";
+  let qs = document.createElement("select");
+  [
+    ["areal", "面容量 mAh/cm²"],
+    ["direct", "容量 mAh"],
+  ].forEach(([v, t]) => qs.add(new Option(t, v)));
+  qs.value = settings.qmode;
+  qs.onchange = () => {
+    let old = settings.qmode;
+    if (old === qs.value) return;
+    if (!positive(settings.area)) {
+      qs.value = old;
+      alert("请先设置有效面积");
+      return;
+    }
+    let factor =
+      qs.value === "direct" ? num(settings.area) : 1 / num(settings.area);
+    steps.forEach((s) => {
+      if (s.q !== "") s.q = num(s.q) * factor;
+    });
+    settings.q = num(settings.q) * factor;
+    settings.qmode = qs.value;
+    config();
+  };
+  qlabel.append(qs);
+  initial.append(qlabel);
+  let c = $("config");
+  c.replaceChildren();
+  let keys = metal()
+    ? [
+        [
+          "current",
+          settings.mode === "density" ? "电流密度 / (mA/cm²)" : "电流 / mA",
+        ],
+        ["limit", "时间截止 / s"],
+      ]
+    : [
+        [
+          $("preset").value === "rates" ? "rates" : "rate",
+          $("preset").value === "rates"
+            ? "倍率序列 / C（逗号分隔）"
+            : "循环倍率 / C",
+        ],
+        ["upper", "充电截止 / V"],
+        ["lower", "放电截止 / V"],
+        ["cut", "截止倍率 / C"],
+        ["limit", "时间截止 / s"],
+      ];
+  if (metal()) {
+    for (let [k, label, opts] of [
+      [
+        "mode",
+        "电流输入",
+        [
+          ["density", "电流密度 / (mA/cm²)"],
+          ["direct", "电流 / mA"],
+        ],
+      ],
+    ]) {
+      let l = document.createElement("label");
+      l.textContent = label + " ";
+      let e = document.createElement("select");
+      opts.forEach(([v, t]) => e.add(new Option(t, v)));
+      e.value = settings[k];
+      e.onchange = () => {
+        settings[k] = e.value;
+        config();
+        $("status").textContent = "已修改新工步的默认单位，原工步保留原单位。";
+      };
+      l.append(e);
+      c.append(l);
+    }
+    if ($("preset").value === "licu") keys.push(["strip", "剥离截止电压 / V"]);
+  }
+  keys.push(
+    ["rest", "静置 / s"],
+    ["cycles", $("preset").value === "rates" ? "每个倍率循环次数" : "循环次数"],
+  );
+  const v = $("preset").value;
+  if (["liRate", "ccd"].includes(v)) {
+    const u = settings.mode === "density" ? "mA/cm²" : "mA";
+    keys =
+      v === "liRate"
+        ? [["liSeq", "阶梯序列 / " + u + "（逗号分隔）"]]
+        : [
+            ["ccdStart", "起点 / " + u],
+            ["ccdEnd", "终点 / " + u],
+            ["ccdStep", "步长 / " + u],
+          ];
+    const mode = document.createElement("select");
+    mode.id = "halfMode";
+    mode.add(new Option("固定半周期容量", "capacity"));
+    mode.add(new Option("固定半周期时间", "time"));
+    mode.value = settings.halfMode;
+    mode.onchange = () => {
+      settings.halfMode = mode.value;
+      config();
+    };
+    c.append(mode);
+    keys.push(
+      settings.halfMode === "time"
+        ? ["halfTime", "半周期 / s"]
+        : ["stageLimit", "半周期最长 / s"],
+      ["rest", "换向静置 / s"],
+      ["cycles", "每级循环次数"],
+    );
+  }
+  if (v === "float")
+    keys = [
+      ["floatV", "浮充电压 / V"],
+      ["floatRate", "预充及浮充限流 / C"],
+      ["limit", "预充最长 / s"],
+      ["floatHours", "浮充时长 / h"],
+      ["rest", "浮充后静置 / s"],
+      ["cycles", "循环次数"],
+    ];
+  keys.forEach(([k, l]) => c.append(field(k, l)));
+  $("limits").replaceChildren(
+    ...[
+      ["minI", "最小电流 / mA"],
+      ["maxI", "最大电流 / mA"],
+      ["resI", "电流分辨率 / mA"],
+      ["minV", "最低电压 / V"],
+      ["maxV", "最高电压 / V"],
+      ["maxT", "单步最长 / s"],
+      ["maxN", "最大步数"],
+    ].map(([k, l]) => {
+      settings[k] ??= "";
+      return field(k, l);
+    }),
+  );
+  let tip = document.createElement("p");
+  tip.className = "helper";
+  if (v === "float")
+    tip.textContent =
+      "恒流预充至目标电压或预充超时后，进入限流恒压计时段。若未达目标，计时段可能仍有恒流过程。";
+  if (["liRate", "ccd"].includes(v))
+    tip.textContent =
+      "每级先放电再充电。固定容量取上方初始容量值，导出按 Q/I 换算时间，受最长时间限制。" +
+      (v === "ccd"
+        ? "终点须落在步长上；仅生成阶梯，不自动判定短路或临界值。"
+        : "");
+  if (tip.textContent) c.append(tip);
+  render();
+}
+function renderTable() {
+  let s = steps.find((x) => x.id === selected);
+  $("rows").replaceChildren();
+  $("inspectorTitle").textContent = s
+    ? "第 " + (steps.indexOf(s) + 1) + " 步 · " + s.type
+    : "选择一个工步";
+  if (!s) return;
+  function field(label, key, options) {
+    let l = document.createElement("label");
+    l.textContent = label;
+    let el = document.createElement(options ? "select" : "input");
+    if (options) {
+      options.forEach((v) => el.add(new Option(v, v)));
+    } else {
+      el.type = key === "note" ? "text" : "number";
+      el.step = ["start", "count"].includes(key) ? "1" : "any";
+    }
+    el.value = s[key] ?? "";
+    let hint = document.createElement("small");
+    hint.className = "helper";
+    function update() {
+      hint.textContent =
+        ["value", "cutoff"].includes(key) && s[key] !== ""
+          ? "实际电流 " + fmt(current(s[key], s)) + " mA"
+          : key === "q" && s.q !== ""
+            ? "实际容量 " + fmt(capacity(s.q)) + " mAh"
+            : "";
+    }
+    el.oninput = () => {
+      s[key] = el.value;
+      if (key === "start") {
+        s.targetId = steps[+el.value - 1]?.id;
+        resolveLoops();
+      }
+      update();
+      draw();
+    };
+    if (options)
+      el.onchange = () => {
+        s[key] = el.value;
+        render();
+      };
+    l.append(el);
+    l.append(hint);
+    $("rows").append(l);
+    update();
+  }
+  field("工步类型", "type", types);
+  if (!["静置", "循环", "结束"].includes(s.type))
+    field("电流输入单位", "unit", ["A", "mA", "C", "mA/cm²"]);
+  let labels = {
+    value:
+      s.unit === "mA/cm²"
+        ? "电流密度 / (mA/cm²)"
+        : s.unit === "C"
+          ? "倍率 / C"
+          : "电流 / " + s.unit,
+    voltage: s.type === "恒压充电" ? "恒压电压 / V" : "截止电压 / V",
+    cutoff:
+      s.type === "恒流恒压充电"
+        ? "截止电流（同单位，定时可留空）"
+        : "截止电流 / 倍率（同输入单位）",
+    q: settings.qmode === "areal" ? "截止面容量 / (mAh/cm²)" : "截止容量 / mAh",
+    seconds: "时间截止 / s",
+    start: "循环起始步",
+    count: "循环总次数",
+  };
+  Object.entries(labels).forEach(([k, l]) => {
+    if (active(s, k)) field(l, k);
+  });
+  if (!["循环", "结束"].includes(s.type))
+    field("记录间隔 / s（空白沿用全局）", "record");
+  if (s.type !== "结束") field("备注", "note");
+  if (["循环", "结束"].includes(s.type)) return;
+  let p = document.createElement("p");
+  p.className = "helper";
+  p.textContent = "截止条件留空则不启用；多项填写时任一满足结束。";
+  $("rows").append(p);
+}
