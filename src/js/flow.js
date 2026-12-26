@@ -159,7 +159,7 @@ function draw() {
       i +
       1 +
       ". " +
-      s.type +
+      (s.activation ? "活化 · " : "") + s.type +
       (!["循环", "结束"].includes(s.type) && protectionText(s.protection)
         ? " · 有保护"
         : "");

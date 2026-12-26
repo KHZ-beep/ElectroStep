@@ -27,6 +27,7 @@ $("template").onclick = () => {
     $("status").textContent = msg;
   };
   const material = v === "cycle" || v === "rates";
+  const activate = material && settings[v + "Activation"] === true;
   const withCV = material && settings[v + "Charge"] === "cccv";
   if (material) {
     if (!rates.length || rates.some(r => !positive(r))) return fail("请填写正数倍率");
@@ -89,7 +90,7 @@ $("template").onclick = () => {
   if (
     rates.length *
       (2 + (+settings.rest > 0 ? 2 : 0) + (+settings.cycles > 1 ? 1 : 0)) +
-      1 >
+      (activate ? (+settings.rest > 0 ? 5 : 3) : 0) + 1 >
     1000
   )
     return fail("生成后超过 1000 步，请减少阶梯");
@@ -109,8 +110,12 @@ $("template").onclick = () => {
     return;
   }
   steps = [];
-  rates.forEach((r) => {
-    let start = steps.length + 1;
+  // Activation runs once before the entire rate sequence, never inside a test loop.
+  const stages = rates.map(rate => ({ rate, count: settings.cycles }));
+  if (activate) stages.unshift({ rate: 0.2, count: 2, activation: true });
+  stages.forEach(({ rate: r, count, activation }) => {
+    const start = steps.length + 1;
+    const useCV = withCV && !activation;
     let pushRest = () => {
       if (+settings.rest > 0)
         steps.push(blank("静置", { seconds: settings.rest }));
@@ -161,12 +166,12 @@ $("template").onclick = () => {
       pushRest();
     } else {
       steps.push(
-        blank(withCV ? "恒流恒压充电" : "恒流充电", {
+        blank(useCV ? "恒流恒压充电" : "恒流充电", {
           value: r,
           voltage: settings.upper,
-          cutoff: withCV ? settings.cut : "",
+          cutoff: useCV ? settings.cut : "",
           cutoffUnit: "C",
-          seconds: withCV ? Number(chargeLimit(v, r)) : "",
+          seconds: useCV ? Number(chargeLimit(v, r)) : "",
         }),
       );
       pushRest();
@@ -178,8 +183,10 @@ $("template").onclick = () => {
       );
       pushRest();
     }
-    if (+settings.cycles > 1)
-      steps.push(blank("循环", { start, count: settings.cycles }));
+    if (+count > 1) steps.push(blank("循环", { start, count }));
+    if (activation) {
+      for (const step of steps.slice(start - 1)) step.activation = true;
+    }
   });
   steps.push(blank("结束"));
   render();

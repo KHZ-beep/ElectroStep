@@ -271,7 +271,19 @@ function config() {
   const withCV = material && settings[v + "Charge"] === "cccv";
   if (material) {
     const label = document.createElement("label");
-    label.textContent = "充放电模式 ";
+    const activation = document.createElement("label");
+    activation.className = "activation-option";
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.id = "fullCellActivation";
+    toggle.checked = settings[v + "Activation"] === true;
+    toggle.onchange = () => {
+      settings[v + "Activation"] = toggle.checked;
+    };
+    activation.append(toggle, "全电池活化 · 0.2 C 恒流充放电 2 圈");
+    activation.title = "套用模板时在正式测试前加入独立活化段，沿用上下限电压和静置时间";
+    c.append(activation);
+    label.textContent = "正式充放电模式 ";
     const mode = document.createElement("select");
     mode.id = "chargeMode";
     mode.add(new Option("恒流充电 → 恒流放电", "cc"));

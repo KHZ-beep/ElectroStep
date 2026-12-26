@@ -72,7 +72,34 @@ with tempfile.TemporaryDirectory(dir=temp) as folder, sync_playwright() as pw:
     assert math.isclose(stop_current(), 0.0214)
     page.fill('#initialFields [data-key="mass"]', "2")
     assert math.isclose(stop_current(), 0.02)
+    for key, rest, span in [("cycle", "600", 5), ("rates", "0", 3)]:
+        preset(key)
+        assert not page.is_checked("#fullCellActivation")
+        page.check("#fullCellActivation")
+        page.fill('#config [data-key="rest"]', rest)
+        page.fill('#config [data-key="cycles"]', "7")
+        page.select_option("#chargeMode", "cccv")
+        page.click("#template")
+        page.click("#quickXml")
+        assert page.is_visible("#reviewExport"), page.inner_text("#issues")
+        assert "活化" in page.inner_text("#previewRows")
+        page.click("#reviewCancel")
+        sequence = ET.fromstring(page.evaluate("buildStepsXML().xml")).find(".//Step_Info")
+        assert [el.get("Step_Type") for el in sequence[:span] if el.get("Step_Type") != "4"] == ["1", "2", "5"]
+        for el in sequence[:span-1]:
+            if el.get("Step_Type") != "4":
+                assert math.isclose(float(el.find("Limit/Main/Curr").get("Value")), 0.068)
+                assert el.find("Limit/Main/Stop_Volt") is not None
+                assert el.find("Limit/Main/Time") is None and el.find(".//Stop_Curr") is None
+        loops = [el.find("Limit/Other") for el in sequence if el.get("Step_Type") == "5"]
+        assert [int(el.find("Cycle_Count").get("Value")) for el in loops] == [2] + [7] * (len(loops)-1)
+        assert [int(el.find("Start_Step").get("Value")) for el in loops] == [1+i*span for i in range(len(loops))]
+        assert sequence[span].get("Step_Type") == "7"
+        page.uncheck("#fullCellActivation")
+        page.click("#template")
+        assert not page.evaluate("steps.some(s=>s.activation)")
     preset("float")
+    assert not page.locator("#fullCellActivation").count()
     assert page.input_value('#config [data-key="floatCut"]') == "0.02"
     preset("rates")
     page.fill("#globalRecord", "3")

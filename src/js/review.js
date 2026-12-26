@@ -99,7 +99,7 @@ function preview(rows, xml) {
     const tr = body.insertRow();
     for (const text of [
       d.step,
-      d.type,
+      (steps[d.source_steps[0] - 1].activation ? "活化 · " : "") + d.type,
       c === "" ? "—" : c,
       parts.join(" · ") || "—",
       d.record_s === "" ? "—" : d.record_s,
