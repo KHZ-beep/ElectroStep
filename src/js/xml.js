@@ -282,20 +282,14 @@ function buildStepsXML() {
           if (code === 7) {
             checkXML(
               d.voltage_V !== "" &&
-                ((d.cutoff_current_mA === "" && positive(sec)) ||
-                  (positive(d.cutoff_current_mA) &&
-                    d.cutoff_current_mA < d.current_mA)),
-              prefix + "请核对恒压值及截止电流",
+                positive(sec) && positive(d.cutoff_current_mA) &&
+                d.cutoff_current_mA < d.current_mA,
+              prefix + "CCCV 须填写恒压值、时间截止及有效截止电流",
             );
             lim +=
               v("Volt", scaled(d.voltage_V, 10000)) +
               v("Time", scaled(sec, 1000)) +
-              v(
-                "Stop_Curr",
-                d.cutoff_current_mA === ""
-                  ? ""
-                  : +d.cutoff_current_mA.toPrecision(12),
-              );
+              v("Stop_Curr", +d.cutoff_current_mA.toPrecision(12));
           }
         }
         if (code !== 7) lim += v("Time", scaled(sec, 1000));

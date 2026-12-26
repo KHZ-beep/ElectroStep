@@ -75,6 +75,8 @@ $("template").onclick = () => {
       !positive(settings.floatHours * 3600)
     )
       return fail("请填写有效浮充电压、倍率、时长、质量和比容量");
+    if (!positive(settings.floatCut) || +settings.floatCut >= +settings.floatRate)
+      return fail("浮充截止倍率须大于零且小于限流倍率");
     rates = [+settings.floatRate];
   }
   if (
@@ -125,6 +127,7 @@ $("template").onclick = () => {
           value: r,
           voltage: settings.floatV,
           seconds: +settings.floatHours * 3600,
+          cutoff: settings.floatCut,
           note: "限流浮充",
         }),
       );

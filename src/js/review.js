@@ -91,8 +91,8 @@ function preview(rows, xml) {
         );
     }
     add("", v, " V");
-    add("截止 ", cut, " mA");
-    add("", t, " s");
+    add("截止电流 ", cut, " mA");
+    add(d.type === "恒流恒压充电" ? "总时限 " : "", t, " s");
     add(xml ? "换算目标 " : "", d.capacity_mAh, " mAh");
     if (d.type === "循环")
       parts.push("回到 " + d.loop_start + " · " + d.loop_total + " 次");

@@ -42,6 +42,23 @@ with tempfile.TemporaryDirectory(dir=temp) as folder, sync_playwright() as pw:
         assert page.is_visible("#reviewExport"), page.inner_text("#issues")
         assert page.is_disabled("#reviewExport")
         page.click("#reviewCancel")
+    for missing, reason in [("seconds", "时间截止"), ("cutoff", "截止电流")]:
+        preset("cycle")
+        page.evaluate("k=>{steps[0][k]=''}", missing)
+        page.click("#quickXml")
+        assert not page.is_visible("#reviewExport") and reason in page.inner_text("#issues")
+        page.click("#reviewCancel")
+    page.evaluate("""() => {
+        steps = [blank('恒流充电',{unit:'mA',value:1.712,voltage:4.3}),
+                 blank('恒压充电',{unit:'mA',voltage:4.3,cutoff:0.02,combinedSeconds:900}),
+                 blank('结束')]; render();
+    }""")
+    page.click("#quickXml")
+    assert page.is_visible("#reviewExport"), page.inner_text("#issues")
+    page.click("#reviewCancel")
+    merged = ET.fromstring(page.evaluate("buildStepsXML().xml")).find(".//Step1")
+    assert merged.get("Step_Type") == "7"
+    assert [x.get("Value") for x in merged.find("Limit/Main")] == ["1.712","43000","900000","0.02"]
     preset("rates")
     page.fill("#globalRecord", "3")
     page.fill('#config [data-key="rates"]', "0.1,0.5,1,2,0.1")

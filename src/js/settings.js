@@ -268,7 +268,8 @@ function config() {
       ["floatV", "浮充电压 / V"],
       ["floatRate", "预充及浮充限流 / C"],
       ["limit", "预充最长 / s"],
-      ["floatHours", "浮充时长 / h"],
+      ["floatHours", "浮充总时限 / h"],
+      ["floatCut", "浮充截止倍率 / C"],
       ["rest", "浮充后静置 / s"],
       ["cycles", "循环次数"],
     ];
@@ -310,7 +311,7 @@ function config() {
       : "恒流充放电只按电压截止，不设时间截止。") + " 修改后请重新套用模板。";
   if (v === "float")
     tip.textContent =
-      "恒流预充至目标电压或预充超时后，进入限流恒压计时段。若未达目标，计时段可能仍有恒流过程。";
+      "恒流预充至目标电压或预充超时后，进入限流恒压计时段。计时包含恒流过程，达到截止电流可能提前结束。";
   if (["liRate", "ccd"].includes(v))
     tip.textContent =
       "每级先放电再充电。固定容量取上方初始容量值，导出按 Q/I 换算时间，受最长时间限制。" +
@@ -382,18 +383,21 @@ function renderTable() {
         : s.unit === "C"
           ? "倍率 / C"
           : "电流 / " + s.unit,
-    voltage: s.type === "恒压充电" ? "恒压电压 / V" : "截止电压 / V",
+    voltage: s.type.includes("恒压") ? "恒压目标 / V" : "截止电压 / V",
     cutoff:
       s.type === "恒流恒压充电"
-        ? "截止电流（同单位，定时可留空）"
+        ? "截止电流 / 倍率（必填，同输入单位）"
         : "截止电流 / 倍率（同输入单位）",
     q: settings.qmode === "areal" ? "截止面容量 / (mAh/cm²)" : "截止容量 / mAh",
-    seconds: "时间截止 / s",
+    seconds: s.type === "恒流恒压充电" ? "时间截止 / s（必填，含恒流和恒压）" : "时间截止 / s",
     start: "循环起始步",
     count: "循环总次数",
   };
   Object.entries(labels).forEach(([k, l]) => {
-    if (active(s, k)) field(l, k);
+    if (s.type === "恒压充电" && k === "seconds") {
+      if (s.seconds !== "") field("原恒压分段时限 / s（合并前清空）", k);
+      field("合并 CCCV 总时限 / s（必填）", "combinedSeconds");
+    } else if (active(s, k)) field(l, k);
   });
   if (!["循环", "结束"].includes(s.type))
     field("记录间隔 / s（空白沿用全局）", "record");
@@ -401,6 +405,8 @@ function renderTable() {
   if (["循环", "结束"].includes(s.type)) return;
   let p = document.createElement("p");
   p.className = "helper";
-  p.textContent = "截止条件留空则不启用；多项填写时任一满足结束。";
+  p.textContent = s.type.includes("恒压")
+    ? "CCCV 必须同时设置总时限和截止电流，任一先达到即结束。记录间隔不参与截止。"
+    : "截止条件留空则不启用；多项填写时任一满足结束。";
   $("rows").append(p);
 }

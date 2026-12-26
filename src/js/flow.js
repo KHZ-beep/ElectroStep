@@ -482,6 +482,7 @@ function nodeSummary(s) {
     );
   if (active(s, "seconds") && s.seconds !== "")
     conditions.push(s.seconds + " s");
+  if (s.type === "恒压充电" && s.combinedSeconds) conditions.push("合并总时限 " + s.combinedSeconds + " s");
   if (conditions.length) lines.push(conditions.join(" · "));
   if (!lines.length) lines.push("待设置参数");
   let pr = { ...settings.protection, ...s.protection },

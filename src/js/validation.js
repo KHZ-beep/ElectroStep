@@ -27,16 +27,8 @@ function validate() {
         (!positive(s.value) || !positive(current(s.value, s)))
       )
         fail("电流必须为有限正数");
-      if (
-        s.type.includes("恒压") &&
-        !(
-          s.type === "恒流恒压充电" &&
-          s.cutoff === "" &&
-          positive(s.seconds)
-        ) &&
-        !positive(s.cutoff)
-      )
-        fail("须填写截止倍率/电流");
+      if (s.type.includes("恒压") && !positive(s.cutoff))
+        fail("须填写截止电流或截止倍率");
       if (s.voltage !== "" && !Number.isFinite(num(s.voltage)))
         fail("电压必须为有限数");
       if (s.voltage === "" && s.q === "" && s.seconds === "")
@@ -202,8 +194,13 @@ function audit(kind, errors, warnings) {
       +d.current_mA.toPrecision(12) <= +d.cutoff_current_mA.toPrecision(12)
     )
       fail("截止电流必须小于充电电流");
-    if (d.type === "恒流恒压充电" && d.cutoff_current_mA === "")
-      warnings.add("存在无截止电流的定时恒流恒压段，计时包含恒流过程。");
+    if (d.type === "恒流恒压充电") {
+      if (!positive(d.time_s)) fail("CCCV 须设置时间截止（整步总时限）");
+      if (d.cc_time_s || d.cv_time_s || d.cc_capacity_mAh)
+        fail("分段限时或容量不能合并，请改用联合工步设置总限时");
+      if (positive(d.time_s) && positive(d.cutoff_current_mA))
+        warnings.add("CCCV 同时设有时间截止和电流截止，任一条件先达到即结束。");
+    }
     let t = d.time_s;
     if (d.capacity_mAh !== "") {
       const need = Math.round((d.capacity_mAh / d.current_mA) * 3600000) / 1000;

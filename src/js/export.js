@@ -36,7 +36,7 @@ function deviceSteps() {
       mapping.set(i + 2, d.step);
       d.cc_time_s = s.seconds;
       d.cv_time_s = next.seconds;
-      d.time_s = "";
+      d.time_s = next.combinedSeconds ?? "";
       d.cc_capacity_mAh = s.capacity_mAh;
       d.capacity_mAh = "";
       d.cv_cutoff_current_mA = next.cutoff_mA;

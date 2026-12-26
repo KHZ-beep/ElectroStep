@@ -53,6 +53,7 @@ let steps = [],
     floatV: 4.2,
     floatHours: 24,
     floatRate: 0.2,
+    floatCut: 0.01,
     protection: {},
   };
 const defaults = structuredClone(settings);
