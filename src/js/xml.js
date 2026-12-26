@@ -93,7 +93,9 @@ function readStepsXML(text, name) {
         protection[key] = n;
       }
     }
-    return { record: number(e, "Record Main Time", 1000), protection };
+    const record = number(e, "Record Main Time", 1000);
+    if (e.querySelector("Record")) checkXML(validRecord(record), "时间记录条件缺失或无效");
+    return { record, protection };
   }
   const meta = Object.fromEntries(
     [...h.children].map((x) => [x.tagName, x.getAttribute("Value")]),
@@ -150,6 +152,10 @@ function readStepsXML(text, name) {
       rows.length <= 1000,
     "工步数量异常",
   );
+  // XML stores effective intervals, not inheritance flags. Keep differing values.
+  for (const row of rows) {
+    if (row.record === opts.record) delete row.record;
+  }
   if (c.getAttribute("client_version")?.startsWith("ElectroStep ")) {
     for (const row of rows)
       for (const k of Object.keys(opts.protection)) {
@@ -295,7 +301,7 @@ function buildStepsXML() {
         if (code === 1 || code === 2)
           lim += v("Stop_Volt", scaled(d.voltage_V, 10000));
         t =
-          record(s.record) +
+          record(d.record_s) +
           "<Limit><Main>" +
           lim +
           "</Main></Limit>" +

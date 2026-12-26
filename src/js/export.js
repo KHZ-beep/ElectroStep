@@ -12,7 +12,7 @@ function deviceSteps() {
         s.voltage !== "" &&
         Math.abs(+s.voltage - +next.voltage) < 1e-9 &&
         !source.some((x) => x.type === "循环" && +x.start === i + 2) &&
-        +(s.record || settings.record) === +(next.record || settings.record) &&
+        effectiveRecord(s) === effectiveRecord(next) &&
         JSON.stringify(s.protection || {}) ===
           JSON.stringify(next.protection || {});
     let d = {
@@ -22,6 +22,7 @@ function deviceSteps() {
       cutoff_current_mA: merge ? next.cutoff_mA : s.cutoff_mA,
       voltage_V: active(s, "voltage") ? s.voltage : "",
       capacity_mAh: s.capacity_mAh,
+      record_s: effectiveRecord(s),
       time_s: active(s, "seconds") ? s.seconds : "",
       loop_start: s.type === "循环" ? s.start : "",
       loop_total: s.type === "循环" ? s.count : "",
@@ -80,6 +81,7 @@ function write_csv() {
       "voltage_V",
       "capacity_mAh",
       "time_s",
+      "record_s",
       "loop_start",
       "loop_total",
       "note",

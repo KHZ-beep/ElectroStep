@@ -74,6 +74,7 @@ function drawLoopGroups() {
   });
 }
 function draw() {
+  recordSummary();
   drawLoopGroups();
   let h = 140 + steps.length * 112;
   $("canvas").style.height = h + "px";
@@ -495,8 +496,9 @@ function nodeSummary(s) {
   let ps = Object.entries(pr)
     .filter(([k, v]) => v !== "" && labels[k])
     .map(([k, v]) => labels[k] + v);
-  if (s.record) conditions.push("记录 " + s.record + " s");
-  if (s.record && lines.length) lines[0] += " · 记录 " + s.record + " s";
+  const interval = effectiveRecord(s);
+  if (interval !== "")
+    lines[0] += (hasLocalRecord(s) ? " · 单步记录 " : " · 全局记录 ") + interval + " s";
   if (ps.length) lines.push("保护 " + ps.join(" / "));
   else if (s.note) lines.push(s.note);
   return lines.join("\n");

@@ -661,6 +661,22 @@ header .muted {
   width: 130px;
 }
 
+#recordBar {
+  display: flex;
+  gap: 8px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  background: #eef7f6;
+  color: #145951;
+}
+#globalRecord { width: 100px; }
+#recordBar label { margin: 0; color: inherit; }
+#recordBar button { background: #116a60; }
+#recordSummary { font-size: 12px; }
+#recordSummary.has-local { color: #914509; font-weight: 600; }
 #loopGroups {
   position: absolute;
   inset: 0;

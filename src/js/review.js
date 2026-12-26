@@ -12,6 +12,10 @@ function preview(rows, xml) {
     );
   if (doc) {
     const global = doc.querySelector("Whole_Prt");
+    const ms = global.querySelector("Record Main Time")?.getAttribute("Value");
+    checkXML(settings.record === "" || settings.record == null
+      ? ms == null : ms != null && Number(ms) / 1000 === Number(settings.record),
+      "全局记录间隔回读不一致");
     for (const [k, tag] of [
       ["voltage_min_V", "Lower"],
       ["voltage_max_V", "Upper"],
@@ -49,6 +53,8 @@ function preview(rows, xml) {
           +el.getAttribute("Step_ID") === d.step,
         "输出工步编号或类型异常",
       );
+      checkXML(read("Record Main Time", 1000) === d.record_s,
+        "第 " + d.step + " 步记录间隔回读不一致");
       t = read("Limit Main Time", 1000);
       c = read("Limit Main Curr");
       v = read("Limit Main Volt,Limit Main Stop_Volt", 10000);
@@ -96,6 +102,7 @@ function preview(rows, xml) {
       d.type,
       c === "" ? "—" : c,
       parts.join(" · ") || "—",
+      d.record_s === "" ? "—" : d.record_s,
       ["结束", "循环"].includes(d.type) ? "—" : protectionText(p) || "未设置",
     ])
       tr.insertCell().textContent = text;
@@ -152,7 +159,8 @@ function reviewExport(kind) {
     : (xml ? "XML 回读预览" : "工步核对（按合并后的步号）") +
       " · " +
       rows.length +
-      " 步 · 全局保护：" +
+      " 步 · 全局记录：" + (settings.record ? settings.record + " s" : "未设置") +
+      " · 全局保护：" +
       (protectionText(settings.protection) || "未设置");
   box.checked = false;
   btn.disabled = true;

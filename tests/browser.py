@@ -64,6 +64,32 @@ with tempfile.TemporaryDirectory(dir=temp) as folder, sync_playwright() as pw:
     check_blocked("settings.maxI=0.01", "量程")
     check_blocked("settings.protection.current_max_mA=2", "不能写入")
     check_blocked("settings.protection.voltage_max_V=4;steps[0].protection={voltage_max_V:5}", "宽于全局")
+    check_blocked("settings.record=0.0001", "全局记录间隔")
+    preset("cycle")
+    page.fill("#globalRecord", "2.5")
+    page.locator(".block[data-id]").first.click()
+    page.fill("#stepRecord", "0.5")
+    mixed = page.evaluate("buildStepsXML().xml")
+    original = ET.fromstring(mixed)
+    assert original.find(".//Whole_Prt/Record/Main/Time").get("Value") == "2500"
+    assert original.find(".//Step1/Record/Main/Time").get("Value") == "500"
+    page.evaluate("x => readStepsXML(x, 'mixed.xml')", mixed)
+    page.fill("#globalRecord", "1.25")
+    assert "1 步单独设置" in page.inner_text("#recordSummary")
+    page.click("#quickXml")
+    assert page.locator("#previewRows tr:first-child td").nth(4).inner_text() == "0.5"
+    assert page.locator("#previewRows tr:nth-child(2) td").nth(4).inner_text() == "1.25"
+    page.click("#reviewCancel")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("#applyRecord")
+    unified = ET.fromstring(page.evaluate("buildStepsXML().xml"))
+    for step in unified.find(".//Step_Info"):
+        if step.get("Step_Type") in ("5", "6"):
+            assert step.find("Record") is None
+        else:
+            assert step.find("Record/Main/Time").get("Value") == "1250"
+        old = original.find(".//" + step.tag)
+        assert ET.tostring(step.find("Limit")) == ET.tostring(old.find("Limit")) if old.find("Limit") is not None else step.find("Limit") is None
     assert not downloads
     preset("liRate")
     page.select_option("#geometry", "diameter")

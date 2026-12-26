@@ -22,3 +22,5 @@ FLOAT TEST 先恒流预充，再以限流恒压工步计时，无截止电流。
 XML 预览回读仅验证生成内容，不能替代目标客户端和设备验证。
 
 ElectroStep: GPL-3.0-only，见 COPYING.txt；源码见 ElectroStep-Project.zip。LICENSE.txt 和 NOTICE.txt 属于 WebView2 SDK。
+
+全局记录条件：间隔按秒输入，最小 0.001 秒，表示数据采样记录间隔，不是时间截止。留空的单步沿用全局；要覆盖已有单步值，点击“全部工步沿用全局”并确认。XML 同时写入全局和各实际工步，再次导入时与全局相等的值按继承处理。要保留显式设置请保存工程 JSON。

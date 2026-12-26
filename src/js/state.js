@@ -93,6 +93,19 @@ function current(v, s) {
 function capacity(v) {
   return num(v) * (settings.qmode === "areal" ? num(settings.area) : 1);
 }
+function hasLocalRecord(step) {
+  return step.record != null && step.record !== "";
+}
+function effectiveRecord(step) {
+  if (["循环", "结束"].includes(step.type)) return "";
+  const value = hasLocalRecord(step) ? step.record : settings.record;
+  return value == null || value === "" ? "" : Number(value);
+}
+function validRecord(value) {
+  const ms = Number(value) * 1000;
+  return Math.round(ms) > 0 && Number.isSafeInteger(Math.round(ms)) &&
+    Math.abs(ms - Math.round(ms)) < 1e-6;
+}
 function active(s, k) {
   if (s.type === "循环") return ["start", "count"].includes(k);
   if (s.type === "结束") return false;

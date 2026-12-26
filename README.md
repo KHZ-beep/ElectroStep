@@ -27,3 +27,6 @@ For regression tests install Chrome and run `python -m pip install -r tests/requ
 Copyright (C) 2026 ElectroStep contributors
 
 ElectroStep is free software licensed under the [GNU General Public License, version 3 only](LICENSE.md) (SPDX: GPL-3.0-only). You may redistribute and modify it under that license. It comes without warranty to the extent permitted by law. The Windows archive contains the corresponding project source in ElectroStep-Project.zip. Keep third-party notices with the binaries. See [third-party terms](THIRD_PARTY.md).
+
+## Time recording
+Blank step intervals follow the global interval in seconds. Apply to all to clear overrides. XML writes the effective interval in milliseconds to each active step and the global default separately. Matching values inherit on XML import. Save project JSON to preserve explicit overrides.

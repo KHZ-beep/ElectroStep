@@ -23,3 +23,5 @@ Python 3.11 以上执行 `python -B build.py --web`，生成 dist/ElectroStep.ht
 Copyright (C) 2026 ElectroStep contributors
 
 ElectroStep 仅采用 [GNU GPL 第 3 版](LICENSE.md)（GPL-3.0-only）。可依该许可使用、修改及再分发，在法律允许范围内不提供担保。分发程序或修改版时请遵守 GPL，包括提供相应源码。Windows 包内附 ElectroStep-Project.zip；网页底部提供许可全文和源码。第三方组件适用[各自条款](THIRD_PARTY.md)。用户自行创建的实验参数不因使用本工具自动适用 GPL。
+
+全局记录条件：间隔按秒输入，最小 0.001 秒，表示数据采样记录间隔，不是时间截止。留空的单步沿用全局；要覆盖已有单步值，点击“全部工步沿用全局”并确认。XML 同时写入全局和各实际工步，再次导入时与全局相等的值按继承处理。要保留显式设置请保存工程 JSON。

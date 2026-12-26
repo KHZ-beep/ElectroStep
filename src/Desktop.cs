@@ -39,6 +39,7 @@ class Desktop : Form {
    var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,test?"TestData":"Data"));
    await view.EnsureCoreWebView2Async(env);
    var core=view.CoreWebView2;
+   if(test) core.Profile.DefaultDownloadFolderPath=root;
    core.Settings.AreDevToolsEnabled=false;
    core.Settings.AreBrowserAcceleratorKeysEnabled=false;
    core.Settings.AreDefaultContextMenusEnabled=false;

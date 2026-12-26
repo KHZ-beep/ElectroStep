@@ -115,8 +115,10 @@ function audit(kind, errors, warnings) {
         fmt(cfg.area) +
         " cm² 换算电流，请确认有效面积及正负方向。",
     );
-  if (cfg.record !== "" && cfg.record != null && !positive(cfg.record))
-    errors.push("全局记录间隔无效");
+  if (cfg.record !== "" && cfg.record != null && !validRecord(cfg.record))
+    errors.push("全局记录间隔必须为正数，精确到 0.001 秒");
+  if (steps.some(s => !["循环", "结束"].includes(s.type) && hasLocalRecord(s)))
+    warnings.add("存在单步记录条件，优先于全局。若要统一，请返回点击“全部工步沿用全局”。");
   if (
     cfg.protection &&
     Object.values(cfg.protection).some((x) => x === "" || x == null)
@@ -175,8 +177,9 @@ function audit(kind, errors, warnings) {
         fail("目标或截止电压必须严格位于保护范围内");
     }
     if (d.type.includes("恒压") && d.voltage_V === "") fail("缺少恒压目标");
-    if (s.record != null && s.record !== "" && !positive(s.record))
-      fail("记录间隔无效");
+    if (d.record_s === "") {
+      if (xml) fail("缺少时间记录条件，请填写全局记录间隔或单步间隔");
+    } else if (!validRecord(d.record_s)) fail("记录间隔必须为正数，精确到 0.001 秒");
     if (active(s, "value") && !["A", "mA", "mA/cm²", "C"].includes(s.unit))
       fail("未知电流单位");
     for (const x of [d.current_mA, d.cutoff_current_mA]) {

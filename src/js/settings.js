@@ -75,7 +75,27 @@ function geometryEditor(parent) {
   info.style.alignSelf = "center";
   parent.append(label, box, info);
 }
+function recordSummary() {
+  const activeSteps = steps.filter(s => !["循环", "结束"].includes(s.type));
+  const local = activeSteps.filter(hasLocalRecord);
+  $("recordSummary").classList.toggle("has-local", !!local.length);
+  $("recordSummary").textContent = local.length
+    ? local.length + " 步单独设置，不随全局变化"
+    : activeSteps.length + " 步沿用全局";
+  $("applyRecord").disabled = !local.length || !validRecord(settings.record);
+}
+$("globalRecord").oninput = (event) => {
+  settings.record = event.target.value;
+  render();
+};
+$("applyRecord").onclick = () => {
+  if (!validRecord(settings.record)) return;
+  if (!confirm("清除所有单步记录间隔，统一按 " + settings.record + " 秒记录？不会改变时间截止。")) return;
+  for (const step of steps) delete step.record;
+  render();
+};
 function config() {
+  $("globalRecord").value = settings.record ?? "";
   updateArea();
   let initial = $("initialFields");
   initial.replaceChildren();
@@ -84,7 +104,6 @@ function config() {
     ["capacity", "额定比容量 / (mAh/g)"],
     ["mass", "活性物质质量 / mg"],
     ["q", "初始容量值"],
-    ["record", "全局记录间隔 / s"],
   ].forEach(([k, l]) => initial.append(field(k, l)));
   let qlabel = document.createElement("label");
   qlabel.textContent = "容量单位 ";
@@ -250,6 +269,11 @@ function renderTable() {
       el.step = ["start", "count"].includes(key) ? "1" : "any";
     }
     el.value = s[key] ?? "";
+    if (key === "record") {
+      el.id = "stepRecord";
+      el.min = el.step = "0.001";
+      el.placeholder = settings.record ? "全局 " + settings.record + " s" : "未设置";
+    }
     let hint = document.createElement("small");
     hint.className = "helper";
     function update() {
