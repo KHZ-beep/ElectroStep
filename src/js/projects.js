@@ -99,7 +99,7 @@ function exported() {
     ...s,
     current_mA: active(s, "value") && s.value !== "" ? current(s.value, s) : "",
     cutoff_mA:
-      active(s, "cutoff") && s.cutoff !== "" ? current(s.cutoff, s) : "",
+      active(s, "cutoff") && s.cutoff !== "" ? cutoffCurrent(s) : "",
     capacity_mAh: active(s, "q") && s.q !== "" ? capacity(s.q) : "",
   }));
 }

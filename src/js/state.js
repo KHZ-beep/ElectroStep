@@ -53,7 +53,7 @@ let steps = [],
     floatV: 4.2,
     floatHours: 24,
     floatRate: 0.2,
-    floatCut: 0.01,
+    floatCut: 0.02,
     protection: {},
   };
 const defaults = structuredClone(settings);
@@ -68,7 +68,9 @@ function blank(type = "静置", data = {}) {
     type,
     value: "",
     voltage: "",
-    cutoff: "",
+    cutoff: type.includes("恒压") ? settings.cut : "",
+    // Preserve the original unit in legacy projects; new cutoffs use C-rate.
+    cutoffUnit: data.cutoff !== undefined ? data.unit ?? "C" : "C",
     q: "",
     seconds: "",
     start: "",
@@ -93,6 +95,9 @@ function current(v, s) {
             : NaN
           : 1)
   );
+}
+function cutoffCurrent(step) {
+  return current(step.cutoff, { unit: step.cutoffUnit });
 }
 function capacity(v) {
   return num(v) * (settings.qmode === "areal" ? num(settings.area) : 1);

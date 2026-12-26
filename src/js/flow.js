@@ -473,7 +473,7 @@ function nodeSummary(s) {
       (s.type.includes("恒压") ? "电压 " : "截止 ") + s.voltage + " V",
     );
   if (active(s, "cutoff") && s.cutoff !== "")
-    conditions.push("截止电流 " + fmt(current(s.cutoff, s)) + " mA");
+    conditions.push("截止 " + (s.cutoffUnit === "C" ? s.cutoff + " C · " : "") + fmt(cutoffCurrent(s)) + " mA");
   if (active(s, "q") && s.q !== "")
     conditions.push(
       fmt(capacity(s.q)) +

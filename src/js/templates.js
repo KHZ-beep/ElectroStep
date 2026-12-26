@@ -128,6 +128,7 @@ $("template").onclick = () => {
           voltage: settings.floatV,
           seconds: +settings.floatHours * 3600,
           cutoff: settings.floatCut,
+          cutoffUnit: "C",
           note: "限流浮充",
         }),
       );
@@ -164,6 +165,7 @@ $("template").onclick = () => {
           value: r,
           voltage: settings.upper,
           cutoff: withCV ? settings.cut : "",
+          cutoffUnit: "C",
           seconds: withCV ? Number(chargeLimit(v, r)) : "",
         }),
       );

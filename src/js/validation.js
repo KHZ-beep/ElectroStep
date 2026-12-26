@@ -6,12 +6,15 @@ function validate() {
     !positive(settings.area) &&
     steps.some(
       (s) =>
-        (s.unit === "mA/cm²" && (active(s, "value") || active(s, "cutoff"))) ||
+        (s.unit === "mA/cm²" && active(s, "value")) ||
+        (s.cutoffUnit === "mA/cm²" && active(s, "cutoff")) ||
         (settings.qmode === "areal" && active(s, "q") && s.q !== ""),
     )
   )
     errors.push("请填写正数电极尺寸或有效面积");
-  if (!metal() || steps.some((s) => s.unit === "C" && active(s, "value")))
+  if (!metal() || steps.some((s) =>
+    (s.unit === "C" && active(s, "value")) ||
+    (s.cutoffUnit === "C" && active(s, "cutoff"))))
     if (!positive(settings.capacity) || !positive(settings.mass))
       errors.push("比容量和质量必须为有限正数");
   if (!steps.length || steps.at(-1).type !== "结束")
@@ -27,6 +30,8 @@ function validate() {
         (!positive(s.value) || !positive(current(s.value, s)))
       )
         fail("电流必须为有限正数");
+      if (active(s, "cutoff") && !["C", "mA", "A", "mA/cm²"].includes(s.cutoffUnit))
+        fail("截止电流单位无效");
       if (s.type.includes("恒压") && !positive(s.cutoff))
         fail("须填写截止电流或截止倍率");
       if (s.voltage !== "" && !Number.isFinite(num(s.voltage)))

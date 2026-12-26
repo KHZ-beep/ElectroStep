@@ -144,6 +144,7 @@ function readStepsXML(text, name) {
     s.seconds = number(l, "Time", 1000);
     s.voltage = number(l, code === 7 ? "Volt" : "Stop_Volt", 10000);
     s.cutoff = number(l, "Stop_Curr");
+    if (s.type.includes("恒压") && s.cutoff !== "") s.cutoffUnit = "mA";
     return s;
   });
   checkXML(

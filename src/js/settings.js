@@ -1,5 +1,54 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+function cutoffEditor(obj, key, label) {
+  const step = key === "cutoff";
+  const unit = step ? obj.cutoffUnit : "C";
+  const group = document.createElement("div");
+  group.className = "cutoff-editor";
+  const title = document.createElement("label");
+  title.textContent = label + " / " + unit + " ";
+  const input = document.createElement("input");
+  input.type = "number";
+  input.step = "any";
+  input.dataset.key = key;
+  input.value = obj[key] ?? "";
+  title.append(input);
+  group.append(title);
+  const hint = document.createElement("small");
+  hint.className = "helper";
+  function refresh() {
+    const ma = current(obj[key], { unit });
+    hint.textContent = positive(ma)
+      ? (unit === "C" ? "截止电流 " : "保留原单位 · ") + fmt(ma) + " mA"
+      : "请填写正数并核对比容量、质量";
+  }
+  input.oninput = () => {
+    obj[key] = input.value;
+    refresh();
+    if (step) draw();
+  };
+  for (const rate of [0.02, 0.05]) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = rate + " C";
+    btn.dataset.cutRate = rate;
+    btn.onclick = () => {
+      if (step) obj.cutoffUnit = "C";
+      obj[key] = rate;
+      if (step) render();
+      else {
+        input.value = rate;
+        refresh();
+      }
+    };
+    group.append(btn);
+  }
+  group.append(hint);
+  group.refresh = refresh;
+  refresh();
+  return group;
+}
 function field(k, label) {
+  if (k === "cut" || k === "floatCut") return cutoffEditor(settings, k, "截止倍率");
   let l = document.createElement("label");
   l.textContent = label + " ";
   let el = document.createElement("input");
@@ -9,6 +58,7 @@ function field(k, label) {
   if (el.type === "number") el.step = "any";
   el.oninput = () => {
     settings[k] = el.value;
+    document.querySelector("#config .cutoff-editor")?.refresh();
     if (k === "rates" || k === "rate") renderRateLimits();
     render();
   };
@@ -348,7 +398,7 @@ function renderTable() {
     hint.className = "helper";
     function update() {
       hint.textContent =
-        ["value", "cutoff"].includes(key) && s[key] !== ""
+        key === "value" && s[key] !== ""
           ? "实际电流 " + fmt(current(s[key], s)) + " mA"
           : key === "q" && s.q !== ""
             ? "实际容量 " + fmt(capacity(s.q)) + " mAh"
@@ -366,6 +416,10 @@ function renderTable() {
     if (options)
       el.onchange = () => {
         s[key] = el.value;
+        if (key === "type" && active(s, "cutoff") && !s.cutoff) {
+          s.cutoffUnit = "C";
+          s.cutoff = settings.cut;
+        }
         render();
       };
     l.append(el);
@@ -374,7 +428,7 @@ function renderTable() {
     update();
   }
   field("工步类型", "type", types);
-  if (!["静置", "循环", "结束"].includes(s.type))
+  if (active(s, "value"))
     field("电流输入单位", "unit", ["A", "mA", "C", "mA/cm²"]);
   let labels = {
     value:
@@ -384,17 +438,16 @@ function renderTable() {
           ? "倍率 / C"
           : "电流 / " + s.unit,
     voltage: s.type.includes("恒压") ? "恒压目标 / V" : "截止电压 / V",
-    cutoff:
-      s.type === "恒流恒压充电"
-        ? "截止电流 / 倍率（必填，同输入单位）"
-        : "截止电流 / 倍率（同输入单位）",
+    cutoff: s.cutoffUnit === "C" ? "截止倍率" : "截止电流",
     q: settings.qmode === "areal" ? "截止面容量 / (mAh/cm²)" : "截止容量 / mAh",
     seconds: s.type === "恒流恒压充电" ? "时间截止 / s（必填，含恒流和恒压）" : "时间截止 / s",
     start: "循环起始步",
     count: "循环总次数",
   };
   Object.entries(labels).forEach(([k, l]) => {
-    if (s.type === "恒压充电" && k === "seconds") {
+    if (k === "cutoff" && active(s, k)) {
+      $("rows").append(cutoffEditor(s, k, l));
+    } else if (s.type === "恒压充电" && k === "seconds") {
       if (s.seconds !== "") field("原恒压分段时限 / s（合并前清空）", k);
       field("合并 CCCV 总时限 / s（必填）", "combinedSeconds");
     } else if (active(s, k)) field(l, k);

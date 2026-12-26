@@ -59,6 +59,21 @@ with tempfile.TemporaryDirectory(dir=temp) as folder, sync_playwright() as pw:
     merged = ET.fromstring(page.evaluate("buildStepsXML().xml")).find(".//Step1")
     assert merged.get("Step_Type") == "7"
     assert [x.get("Value") for x in merged.find("Limit/Main")] == ["1.712","43000","900000","0.02"]
+    page.evaluate("selectNode(steps[1].id)")
+    assert page.evaluate("steps[1].cutoffUnit") == "mA"
+    page.fill('#initialFields [data-key="capacity"]', "200")
+    page.fill('#initialFields [data-key="mass"]', "2.14")
+    page.click('#rows [data-cut-rate="0.02"]')
+    def stop_current():
+        step = ET.fromstring(page.evaluate("buildStepsXML().xml")).find(".//Step1")
+        return float(step.find("Limit/Main/Stop_Curr").get("Value"))
+    assert math.isclose(stop_current(), 0.00856)
+    page.click('#rows [data-cut-rate="0.05"]')
+    assert math.isclose(stop_current(), 0.0214)
+    page.fill('#initialFields [data-key="mass"]', "2")
+    assert math.isclose(stop_current(), 0.02)
+    preset("float")
+    assert page.input_value('#config [data-key="floatCut"]') == "0.02"
     preset("rates")
     page.fill("#globalRecord", "3")
     page.fill('#config [data-key="rates"]', "0.1,0.5,1,2,0.1")
@@ -83,6 +98,8 @@ with tempfile.TemporaryDirectory(dir=temp) as folder, sync_playwright() as pw:
     assert [code for code, _ in cc] == ["1", "2"] * 5
     assert all([x.tag for x in lim] == ["Curr", "Stop_Volt"] for _, lim in cc)
     page.select_option("#chargeMode", "cccv")
+    assert page.input_value('#config [data-key="cut"]') == "0.05"
+    page.click('#config [data-cut-rate="0.02"]')
     assert page.locator("#rateLimits input").evaluate_all(
         "inputs => inputs.map(el => Number(el.value))"
     ) == [36000, 7200, 3600, 1800]
@@ -95,6 +112,7 @@ with tempfile.TemporaryDirectory(dir=temp) as folder, sync_playwright() as pw:
     ]
     for _, lim in cv[::2]:
         assert [x.tag for x in lim] == ["Curr", "Volt", "Time", "Stop_Curr"]
+        assert math.isclose(float(lim.find("Stop_Curr").get("Value")), 0.0068)
     for _, lim in cv[1::2]:
         assert [x.tag for x in lim] == ["Curr", "Stop_Volt"]
     page.select_option("#chargeMode", "cc")

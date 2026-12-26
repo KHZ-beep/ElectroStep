@@ -727,3 +727,11 @@ header .muted {
 #rateLimits label { display: flex; align-items: center; gap: 6px; margin: 0; padding: 5px 9px; border-radius: 6px; background: #edf6f5; }
 #rateLimits input { width: 100px; }
 #rateLimits small { color: #316460; }
+
+.cutoff-editor { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.cutoff-editor label { margin-right: 2px; }
+.cutoff-editor input { width: 90px; }
+.cutoff-editor button { background: #e3f3f0; color: #10594f; padding: 6px 9px; }
+.cutoff-editor button:hover { background: #c6ebe4; }
+#rows .cutoff-editor label { width: 100%; }
+#rows .cutoff-editor small { flex-basis: 100%; }
