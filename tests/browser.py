@@ -123,9 +123,21 @@ with tempfile.TemporaryDirectory(dir=temp) as folder, sync_playwright() as pw:
     preset("liRate")
     badges = page.locator(".loop-badge")
     assert badges.all_text_contents() == ["循环 " + c for c in "ABCDE"]
-    page.evaluate("selectNode(steps[4].id); steps[4].targetId=steps[1].id; render()")
+    def drag_endpoint(selector, index):
+        targets = page.locator(".block[data-id]")
+        handle = page.locator(selector).first
+        handle.scroll_into_view_if_needed()
+        start = handle.bounding_box()
+        end = targets.nth(index).bounding_box()
+        assert start["x"] > end["x"] + end["width"]
+        page.mouse.move(start["x"] + start["width"]/2, start["y"] + start["height"]/2)
+        page.mouse.down()
+        page.mouse.move(end["x"] + end["width"] - 15, end["y"] + 41, steps=8)
+        page.mouse.up()
+
+    drag_endpoint(".handle:not(.tail-handle)", 1)
     assert page.locator(".loop-frame").first.evaluate("el=>el.offsetTop") == 198
-    page.evaluate("moveLoopEnd(steps[4].id,steps[2].id);render()")
+    drag_endpoint(".tail-handle", 2)
     assert page.locator(".loop-frame").first.evaluate("el=>el.offsetHeight") == 326
     badges.first.click()
     assert page.evaluate("selectedIds.size") == 3

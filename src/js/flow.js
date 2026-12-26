@@ -73,9 +73,28 @@ function drawLoopGroups() {
     layer.append(frame);
   });
 }
+// The return path shares the card geometry, including after a window resize.
+let layoutWidth = -1;
+new ResizeObserver(() => {
+  if (!dragLoop && $("canvas").clientWidth !== layoutWidth) draw();
+}).observe($("canvas"));
+
 function draw() {
   recordSummary();
   drawLoopGroups();
+  const canvas = $("canvas");
+  layoutWidth = canvas.clientWidth;
+  const compact = layoutWidth < 440;
+  const left = !compact && $("loopGroups").childElementCount ? 80 : 16;
+  const rail = compact ? 44 : 64;
+  const width = Math.min(290, Math.max(0, layoutWidth - left - rail - 16));
+  const right = left + width;
+  const center = left + width / 2;
+  const x = right + rail;
+  canvas.style.setProperty("--card-left", left + "px");
+  canvas.style.setProperty("--card-width", width + "px");
+  canvas.style.setProperty("--frame-width", (x + 8) + "px");
+  canvas.classList.toggle("compact", compact);
   let h = 140 + steps.length * 112;
   $("canvas").style.height = h + "px";
   $("nodes").style.height = h + "px";
@@ -99,10 +118,6 @@ function draw() {
   }
   $("links").append(defs);
   function path(d, red = false) {
-    let center = Math.min(
-      241,
-      96 + Math.max(0, $("canvas").clientWidth - 108) / 2,
-    );
     if (!red) d = d.replace(/M241/g, "M" + center);
     $("links").append(
       svg("path", {
@@ -119,7 +134,7 @@ function draw() {
   begin.style.top = "12px";
   begin.textContent = "开始";
   $("nodes").append(begin);
-  path("M241 72 V96");
+  path("M241 70 V96");
   steps.forEach((s, i) => {
     let y = 96 + i * 112,
       el = document.createElement("div");
@@ -165,18 +180,19 @@ function draw() {
     el.title = nodeSummary(s);
     el.append(detail);
     $("nodes").append(el);
-    if (i < steps.length - 1) path(`M241 ${y + 78} V${y + 112}`);
+    if (i < steps.length - 1) path(`M241 ${y + 82} V${y + 112}`);
     if (s.type === "循环") {
-      let targetY =
+      const targetY =
           96 +
           (+s.start > 0 && +s.start <= i ? +s.start - 1 : Math.max(0, i - 1)) *
             112 +
-          30,
-        x = 26 + (i % 3) * 16;
-      path(`M96 ${y + 30} H${x} V${targetY} H88`, true);
+          41;
+      const tailY = y + 41;
+      const tipX = right + 3;
+      path(`M${right} ${tailY} H${x} V${targetY} H${tipX}`, true);
       let loopPath = $("links").lastElementChild;
       let handle = svg("circle", {
-        cx: 88,
+        cx: x,
         cy: targetY,
         r: 9,
         fill: "#d24b4b",
@@ -184,6 +200,9 @@ function draw() {
         "stroke-width": 2,
         class: "handle",
       });
+      const headTip = svg("title", {});
+      headTip.textContent = "拖动实心圆调整循环起始步";
+      handle.append(headTip);
       handle.onpointerdown = (e) => {
         e.preventDefault();
         dragLoop = s.id;
@@ -197,7 +216,7 @@ function draw() {
         handle.setAttribute("cy", e.clientY - r.top);
         loopPath.setAttribute(
           "d",
-          `M96 ${y + 30} H${x} V${e.clientY - r.top} H${e.clientX - r.left}`,
+          `M${right} ${tailY} H${x} V${e.clientY - r.top} H${e.clientX - r.left}`,
         );
       };
       handle.onpointerup = (e) => {
@@ -207,8 +226,8 @@ function draw() {
           idx = Math.floor((py - 96) / 112),
           source = steps.findIndex((x) => x.id === s.id);
         if (
-          px >= 76 &&
-          px <= 400 &&
+          px >= left - 6 &&
+          px <= x + 12 &&
           idx >= 0 &&
           idx < source &&
           py <= 96 + idx * 112 + 82 &&
@@ -227,8 +246,8 @@ function draw() {
       };
       $("links").append(handle);
       let tail = svg("circle", {
-        cx: 88,
-        cy: y + 30,
+        cx: right + 12,
+        cy: tailY,
         r: 10,
         class: "handle tail-handle",
       });
@@ -248,7 +267,7 @@ function draw() {
           py = e.clientY - r.top;
         tail.setAttribute("cx", px);
         tail.setAttribute("cy", py);
-        loopPath.setAttribute("d", `M${px} ${py} H${x} V${targetY} H88`);
+        loopPath.setAttribute("d", `M${px} ${py} H${x} V${targetY} H${tipX}`);
       };
       tail.onpointerup = (e) => {
         let r = $("canvas").getBoundingClientRect(),
@@ -257,8 +276,8 @@ function draw() {
           idx = Math.floor((py - 96) / 112);
         let target = steps[idx];
         if (
-          px >= 76 &&
-          px <= 400 &&
+          px >= left - 6 &&
+          px <= x + 12 &&
           idx >= 0 &&
           py <= 96 + idx * 112 + 82 &&
           target &&

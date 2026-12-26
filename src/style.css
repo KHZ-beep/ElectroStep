@@ -183,8 +183,47 @@ label {
   box-shadow: 0 0 0 3px #d9e9ff;
 }
 .block.loop {
-  border-color: #d24b4b;
-  background: #fff4f2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border: 2px solid #cc5149;
+  border-radius: 42px;
+  background: #fff3ee;
+  color: #96342c;
+}
+.block.loop b {
+  padding: 0;
+}
+.block.loop b::before {
+  content: "↻";
+  margin-right: 6px;
+  font-size: 18px;
+  vertical-align: middle;
+}
+.block.loop .delete-node {
+  top: 50%;
+  transform: translateY(-50%);
+  right: 6px;
+}
+.block.loop small {
+  margin-top: 4px;
+  max-width: calc(100% - 40px);
+  white-space: normal;
+  text-align: center;
+}
+.compact .loop-badge {
+  left: auto;
+  right: 3px;
+  top: -8px;
+  padding: 2px 5px;
+}
+.compact .block small {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.handle:active {
+  cursor: grabbing;
 }
 .block small {
   display: block;
@@ -454,8 +493,8 @@ summary {
   grid-template-columns: 125px minmax(0, 1fr);
 }
 .block {
-  left: 96px;
-  width: min(290px, calc(100% - 108px));
+  left: var(--card-left);
+  width: var(--card-width);
 }
 #palette button {
   width: 107px;
@@ -687,7 +726,7 @@ header .muted {
   position: absolute;
   box-sizing: border-box;
   left: 6px;
-  width: min(390px, calc(100% - 9px));
+  width: var(--frame-width);
   border: 1.5px dashed #52a39a;
   border-radius: 12px;
   background: #e9f7f573;
