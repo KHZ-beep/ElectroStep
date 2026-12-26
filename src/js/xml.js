@@ -101,7 +101,7 @@ function readStepsXML(text, name) {
     [...h.children].map((x) => [x.tagName, x.getAttribute("Value")]),
   );
   const opts = {
-    ...defaults,
+    ...structuredClone(defaults),
     ...common(w),
     xmlHead: { SCQ: meta.SCQ, SCQ_F: meta.SCQ_F },
     mode: "direct",
@@ -289,6 +289,7 @@ function buildStepsXML() {
             );
             lim +=
               v("Volt", scaled(d.voltage_V, 10000)) +
+              v("Time", scaled(sec, 1000)) +
               v(
                 "Stop_Curr",
                 d.cutoff_current_mA === ""
@@ -297,7 +298,7 @@ function buildStepsXML() {
               );
           }
         }
-        lim += v("Time", scaled(sec, 1000));
+        if (code !== 7) lim += v("Time", scaled(sec, 1000));
         if (code === 1 || code === 2)
           lim += v("Stop_Volt", scaled(d.voltage_V, 10000));
         t =

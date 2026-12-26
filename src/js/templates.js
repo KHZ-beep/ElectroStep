@@ -1,4 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+function materialRates(preset) {
+  if (preset === "cycle") return [Number(settings.rate)];
+  return String(settings.rates).split(/[,，\s]+/).filter(Boolean).map(Number);
+}
+
+function chargeLimit(preset, rate) {
+  // The timer covers both phases. This editable estimate is not a device setting.
+  return settings.chargeLimits?.[preset + ":" + rate] ?? Math.ceil(3600 / rate + 1800);
+}
+
 $("template").onclick = () => {
   let v = $("preset").value;
   let rates =
@@ -7,11 +17,8 @@ $("template").onclick = () => {
           .trim()
           .split(/[,，\s]+/)
           .map(Number)
-      : v === "rates"
-        ? String(settings.rates)
-            .split(/[,，\s]+/)
-            .filter(Boolean)
-            .map(Number)
+      : v === "rates" || v === "cycle"
+        ? materialRates(v)
         : [num(metal() ? settings.current : settings.rate)];
   const staged = ["liRate", "ccd"].includes(v),
     timed = staged && settings.halfMode === "time";
@@ -19,6 +26,24 @@ $("template").onclick = () => {
     alert(msg);
     $("status").textContent = msg;
   };
+  const material = v === "cycle" || v === "rates";
+  const withCV = material && settings[v + "Charge"] === "cccv";
+  if (material) {
+    if (!rates.length || rates.some(r => !positive(r))) return fail("请填写正数倍率");
+    if (settings.upper === "" || settings.lower === "" ||
+        !Number.isFinite(+settings.upper) || !Number.isFinite(+settings.lower) ||
+        +settings.upper <= +settings.lower)
+      return fail("请填写有效的充放电电压，充电上限须高于放电下限");
+    if (withCV) {
+      for (const r of rates) {
+        if (!positive(settings.cut) || +settings.cut >= r)
+          return fail(r + " C：恒压截止倍率必须大于零且低于充电倍率");
+        const seconds = Number(chargeLimit(v, r));
+        if (!positive(seconds) || !Number.isSafeInteger(seconds * 1000))
+          return fail(r + " C：请填写有效的恒流恒压总时限（秒）");
+      }
+    }
+  }
   if (v === "ccd") {
     let a = +settings.ccdStart,
       b = +settings.ccdEnd,
@@ -71,9 +96,9 @@ $("template").onclick = () => {
     rates.some((r) => !positive(r)) ||
     !Number.isInteger(+settings.cycles) ||
     +settings.cycles < 1 ||
-    !positive(
+    (!material && !positive(
       timed ? settings.halfTime : staged ? settings.stageLimit : settings.limit,
-    ) ||
+    )) ||
     !Number.isFinite(+settings.rest) ||
     +settings.rest < 0 ||
     (metal() && !timed && !positive(settings.q))
@@ -132,11 +157,11 @@ $("template").onclick = () => {
       pushRest();
     } else {
       steps.push(
-        blank("恒流恒压充电", {
+        blank(withCV ? "恒流恒压充电" : "恒流充电", {
           value: r,
           voltage: settings.upper,
-          cutoff: settings.cut,
-          seconds: settings.limit,
+          cutoff: withCV ? settings.cut : "",
+          seconds: withCV ? Number(chargeLimit(v, r)) : "",
         }),
       );
       pushRest();
@@ -144,7 +169,6 @@ $("template").onclick = () => {
         blank("恒流放电", {
           value: r,
           voltage: settings.lower,
-          seconds: settings.limit,
         }),
       );
       pushRest();

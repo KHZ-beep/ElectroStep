@@ -9,6 +9,7 @@ function field(k, label) {
   if (el.type === "number") el.step = "any";
   el.oninput = () => {
     settings[k] = el.value;
+    if (k === "rates" || k === "rate") renderRateLimits();
     render();
   };
   l.append(el);
@@ -94,6 +95,38 @@ $("applyRecord").onclick = () => {
   for (const step of steps) delete step.record;
   render();
 };
+function renderRateLimits() {
+  const panel = $("rateLimits");
+  if (!panel) return;
+  panel.replaceChildren();
+  const preset = $("preset").value;
+  const rates = [...new Set(materialRates(preset))];
+  if (rates.length > 500) {
+    panel.textContent = "请减少倍率档数";
+    return;
+  }
+  for (const rate of rates.filter(positive)) {
+    const label = document.createElement("label");
+    label.textContent = rate + " C ";
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = input.step = "0.001";
+    input.dataset.rate = rate;
+    input.value = chargeLimit(preset, rate);
+    const hint = document.createElement("small");
+    const update = () => {
+      hint.textContent = positive(input.value) ? " s ≈ " + fmt(input.value / 3600) + " h" : " 请输入秒数";
+    };
+    input.oninput = () => {
+      settings.chargeLimits[preset + ":" + rate] = input.value;
+      update();
+    };
+    update();
+    label.append(input, hint);
+    panel.append(label);
+  }
+}
+
 function config() {
   $("globalRecord").value = settings.record ?? "";
   updateArea();
@@ -151,8 +184,7 @@ function config() {
         ],
         ["upper", "充电截止 / V"],
         ["lower", "放电截止 / V"],
-        ["cut", "截止倍率 / C"],
-        ["limit", "时间截止 / s"],
+
       ];
   if (metal()) {
     for (let [k, label, opts] of [
@@ -185,6 +217,24 @@ function config() {
     ["cycles", $("preset").value === "rates" ? "每个倍率循环次数" : "循环次数"],
   );
   const v = $("preset").value;
+  const material = v === "rates" || v === "cycle";
+  const withCV = material && settings[v + "Charge"] === "cccv";
+  if (material) {
+    const label = document.createElement("label");
+    label.textContent = "充放电模式 ";
+    const mode = document.createElement("select");
+    mode.id = "chargeMode";
+    mode.add(new Option("恒流充电 → 恒流放电", "cc"));
+    mode.add(new Option("恒流恒压充电 → 恒流放电", "cccv"));
+    mode.value = withCV ? "cccv" : "cc";
+    mode.onchange = () => {
+      settings[v + "Charge"] = mode.value;
+      config();
+    };
+    label.append(mode);
+    c.append(label);
+    if (withCV) keys.push(["cut", "恒压截止倍率 / C"]);
+  }
   if (["liRate", "ccd"].includes(v)) {
     const u = settings.mode === "density" ? "mA/cm²" : "mA";
     keys =
@@ -223,6 +273,21 @@ function config() {
       ["cycles", "循环次数"],
     ];
   keys.forEach(([k, l]) => c.append(field(k, l)));
+  if (withCV) {
+    const panel = document.createElement("div");
+    panel.id = "rateLimits";
+    const title = document.createElement("strong");
+    title.textContent = "各倍率充电总时限（秒）";
+    const reset = document.createElement("button");
+    reset.textContent = "恢复估算值";
+    reset.onclick = () => {
+      for (const key of Object.keys(settings.chargeLimits))
+        if (key.startsWith(v + ":")) delete settings.chargeLimits[key];
+      renderRateLimits();
+    };
+    c.append(document.createElement("br"), title, reset, panel);
+    renderRateLimits();
+  }
   $("limits").replaceChildren(
     ...[
       ["minI", "最小电流 / mA"],
@@ -230,7 +295,7 @@ function config() {
       ["resI", "电流分辨率 / mA"],
       ["minV", "最低电压 / V"],
       ["maxV", "最高电压 / V"],
-      ["maxT", "单步最长 / s"],
+      ["maxT", "设备时长上限 / s（仅校验）"],
       ["maxN", "最大步数"],
     ].map(([k, l]) => {
       settings[k] ??= "";
@@ -239,6 +304,10 @@ function config() {
   );
   let tip = document.createElement("p");
   tip.className = "helper";
+  if (material)
+    tip.textContent = (withCV
+      ? "充电总时限初值为 3600 ÷ 倍率 + 1800 秒（向上取整），含恒流与恒压两段，可逐档修改。达到截止电流或总时限即结束。放电只按电压截止。"
+      : "恒流充放电只按电压截止，不设时间截止。") + " 修改后请重新套用模板。";
   if (v === "float")
     tip.textContent =
       "恒流预充至目标电压或预充超时后，进入限流恒压计时段。若未达目标，计时段可能仍有恒流过程。";

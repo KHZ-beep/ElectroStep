@@ -228,7 +228,7 @@ function audit(kind, errors, warnings) {
       }
     }
     if (t !== "" && has("maxT") && +t > +cfg.maxT) fail("时长超过设备限制");
-    if (t === "" && d.capacity_mAh === "")
+    if (t === "" && d.capacity_mAh === "" && d.voltage_V === "")
       warnings.add("部分工步没有时间上限，请核对截止条件。");
     if (d.source_steps.length > 1)
       warnings.add("相邻恒流和恒压充电已合并，预览使用合并后的步号。");

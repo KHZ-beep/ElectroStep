@@ -42,6 +42,45 @@ with tempfile.TemporaryDirectory(dir=temp) as folder, sync_playwright() as pw:
         assert page.is_visible("#reviewExport"), page.inner_text("#issues")
         assert page.is_disabled("#reviewExport")
         page.click("#reviewCancel")
+    preset("rates")
+    page.fill("#globalRecord", "3")
+    page.fill('#config [data-key="rates"]', "0.1,0.5,1,2,0.1")
+    assert page.input_value("#chargeMode") == "cc"
+    assert not page.locator('#config [data-key="limit"]').count()
+    page.click("#template")
+    def protocol():
+        page.click("#quickXml")
+        assert page.is_visible("#reviewExport"), page.inner_text("#issues")
+        page.click("#reviewCancel")
+        root_xml = ET.fromstring(page.evaluate("buildStepsXML().xml"))
+        assert root_xml.find(".//Whole_Prt/Record/Main/Time").get("Value") == "3000"
+        result = []
+        for step in root_xml.find(".//Step_Info"):
+            code = step.get("Step_Type")
+            if code in ("1", "2", "7"):
+                assert step.find("Record/Main/Time").get("Value") == "3000"
+                result.append((code, step.find("Limit/Main")))
+        return result
+
+    cc = protocol()
+    assert [code for code, _ in cc] == ["1", "2"] * 5
+    assert all([x.tag for x in lim] == ["Curr", "Stop_Volt"] for _, lim in cc)
+    page.select_option("#chargeMode", "cccv")
+    assert page.locator("#rateLimits input").count() == 4
+    page.fill('#rateLimits [data-rate="0.5"]', "9900")
+    page.click("#template")
+    cv = protocol()
+    assert [code for code, _ in cv] == ["7", "2"] * 5
+    assert [int(lim.find("Time").get("Value")) for _, lim in cv[::2]] == [
+        37800000, 9900000, 5400000, 3600000, 37800000
+    ]
+    for _, lim in cv[::2]:
+        assert [x.tag for x in lim] == ["Curr", "Volt", "Time", "Stop_Curr"]
+    for _, lim in cv[1::2]:
+        assert [x.tag for x in lim] == ["Curr", "Stop_Volt"]
+    page.select_option("#chargeMode", "cc")
+    page.click("#template")
+    assert all(lim.find("Time") is None for _, lim in protocol())
     preset("cycle")
     assert page.locator(".loop-frame").count() == 0
     preset("liRate")
