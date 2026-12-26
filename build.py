@@ -93,7 +93,7 @@ def desktop():
             for name in files:
                 shutil.copyfile(d / name, target / name)
                 z.write(d / name, "ElectroStep/" + name)
-        print("Desktop: seven presets and XML download passed")
+        print("Desktop: seven presets and XML export passed")
 
 
 if __name__ == "__main__":

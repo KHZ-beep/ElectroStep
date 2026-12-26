@@ -72,6 +72,10 @@ class Desktop : Form {
     try{
      if(!e.IsSuccess)throw new Exception(e.WebErrorStatus.ToString());
      if(!test)return;
+     // Hosted runners may block non-interactive WebView2 downloads.
+     // Capture the payload after review; browser tests still download the file.
+     bool hosted=Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true";
+     if(hosted) await core.ExecuteScriptAsync("window.downloadFile=(text,ext)=>{if(ext==='xml')window.testXml=btoa(text)}");
      string result=await core.ExecuteScriptAsync(@"(()=>{try{
        const presets=[...$('preset').options].map(o=>o.value);
        for(const p of presets){$('preset').value=p;$('preset').onchange();$('template').click();$('quickXml').click();
@@ -80,6 +84,11 @@ class Desktop : Form {
        $('preset').value='cycle';$('preset').onchange();$('template').click();$('quickXml').click();$('acceptRisk').click();$('reviewExport').click();return presets.length;
      }catch(err){return String(err)}})()");
      File.WriteAllText(Path.Combine(root,"result.txt"),result);
+     if(hosted && result=="7"){
+       string payload=await core.ExecuteScriptAsync("window.testXml");
+       if(payload=="null")throw new Exception("No XML after confirmation");
+       File.WriteAllBytes(Path.Combine(root,"sample.xml"),Convert.FromBase64String(payload.Trim((char)34)));
+     }
      for(int i=0;i<100 && !File.Exists(Path.Combine(root,"sample.xml"));i++)
        await System.Threading.Tasks.Task.Delay(100);
      Close();
