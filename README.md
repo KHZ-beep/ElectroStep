@@ -31,4 +31,4 @@ ElectroStep is free software licensed under the [GNU General Public License, ver
 ## Time recording
 Blank step intervals follow the global interval in seconds. Apply to all to clear overrides. XML writes the effective interval in milliseconds to each active step and the global default separately. Matching values inherit on XML import. Save project JSON to preserve explicit overrides.
 
-Rate tests default to voltage-only CC charge and discharge. Optional CC-CV charging uses an editable total time limit per C-rate, initially ceil(3600 / rate + 1800) seconds. The 30-minute allowance is an estimate, not an instrument specification. Discharge remains voltage-limited CC. Recording intervals are independent.
+Rate tests default to voltage-only CC charge and discharge. Optional CC-CV charging uses an editable total time limit per C-rate, initially 3600 / rate seconds rounded to the nearest millisecond. At 1 C the entire step is limited to one hour; the timer may end the CV phase early. Discharge remains voltage-limited CC. Recording intervals are independent.

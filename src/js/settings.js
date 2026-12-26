@@ -279,7 +279,7 @@ function config() {
     const title = document.createElement("strong");
     title.textContent = "各倍率充电总时限（秒）";
     const reset = document.createElement("button");
-    reset.textContent = "恢复估算值";
+    reset.textContent = "恢复倍率时限";
     reset.onclick = () => {
       for (const key of Object.keys(settings.chargeLimits))
         if (key.startsWith(v + ":")) delete settings.chargeLimits[key];
@@ -306,7 +306,7 @@ function config() {
   tip.className = "helper";
   if (material)
     tip.textContent = (withCV
-      ? "充电总时限初值为 3600 ÷ 倍率 + 1800 秒（向上取整），含恒流与恒压两段，可逐档修改。达到截止电流或总时限即结束。放电只按电压截止。"
+      ? "充电总时限为 3600 ÷ 倍率 秒（1 C = 1 小时，精确到毫秒），含恒流与恒压两段，可逐档修改。达到截止电流或总时限即结束。放电只按电压截止。"
       : "恒流充放电只按电压截止，不设时间截止。") + " 修改后请重新套用模板。";
   if (v === "float")
     tip.textContent =

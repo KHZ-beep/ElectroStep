@@ -66,13 +66,15 @@ with tempfile.TemporaryDirectory(dir=temp) as folder, sync_playwright() as pw:
     assert [code for code, _ in cc] == ["1", "2"] * 5
     assert all([x.tag for x in lim] == ["Curr", "Stop_Volt"] for _, lim in cc)
     page.select_option("#chargeMode", "cccv")
-    assert page.locator("#rateLimits input").count() == 4
+    assert page.locator("#rateLimits input").evaluate_all(
+        "inputs => inputs.map(el => Number(el.value))"
+    ) == [36000, 7200, 3600, 1800]
     page.fill('#rateLimits [data-rate="0.5"]', "9900")
     page.click("#template")
     cv = protocol()
     assert [code for code, _ in cv] == ["7", "2"] * 5
     assert [int(lim.find("Time").get("Value")) for _, lim in cv[::2]] == [
-        37800000, 9900000, 5400000, 3600000, 37800000
+        36000000, 9900000, 3600000, 1800000, 36000000
     ]
     for _, lim in cv[::2]:
         assert [x.tag for x in lim] == ["Curr", "Volt", "Time", "Stop_Curr"]

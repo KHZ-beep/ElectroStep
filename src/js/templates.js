@@ -6,7 +6,7 @@ function materialRates(preset) {
 
 function chargeLimit(preset, rate) {
   // The timer covers both phases. This editable estimate is not a device setting.
-  return settings.chargeLimits?.[preset + ":" + rate] ?? Math.ceil(3600 / rate + 1800);
+  return settings.chargeLimits?.[preset + ":" + rate] ?? Math.round(3600000 / rate) / 1000;
 }
 
 $("template").onclick = () => {
@@ -39,7 +39,7 @@ $("template").onclick = () => {
         if (!positive(settings.cut) || +settings.cut >= r)
           return fail(r + " C：恒压截止倍率必须大于零且低于充电倍率");
         const seconds = Number(chargeLimit(v, r));
-        if (!positive(seconds) || !Number.isSafeInteger(seconds * 1000))
+        if (!positive(seconds) || !validRecord(seconds))
           return fail(r + " C：请填写有效的恒流恒压总时限（秒）");
       }
     }
