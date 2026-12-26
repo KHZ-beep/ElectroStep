@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+const BEGIN = Symbol("开始");
 function resolveLoops() {
   steps.forEach((s) => {
     if (s.type === "循环") {
@@ -15,12 +16,12 @@ function render() {
     [...selectedIds].filter((id) => steps.some((s) => s.id === id)),
   );
   resolveLoops();
-  if (selected && !steps.some((s) => s.id === selected)) selected = null;
-  if (selectedIds.size === 0 && selected) selectedIds.add(selected);
+  if (selected && selected !== BEGIN && !steps.some((s) => s.id === selected)) selected = null;
+  if (selectedIds.size === 0 && selected && selected !== BEGIN) selectedIds.add(selected);
   renderTable();
   draw();
   renderProtection();
-  $("selectionCount").textContent = "已选 " + selectedIds.size + " 步";
+  $("selectionCount").textContent = selected === BEGIN ? "已选开始" : "已选 " + selectedIds.size + " 步";
 }
 function svg(tag, attrs) {
   let e = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -129,8 +130,17 @@ function draw() {
       }),
     );
   }
-  let begin = document.createElement("div");
-  begin.className = "block terminal";
+  let begin = document.createElement("button");
+  begin.id = "beginNode";
+  begin.className = "block terminal" + (selected === BEGIN ? " selected" : "");
+  begin.title = "选中后可在第一步前添加或粘贴工步";
+  begin.onclick = () => {
+    selectedIds.clear();
+    selectionAnchor = null;
+    selected = BEGIN;
+    render();
+    $("status").textContent = "已选开始，可从左侧添加工步或粘贴到最前面。";
+  };
   begin.style.top = "12px";
   begin.textContent = "开始";
   $("nodes").append(begin);
@@ -178,6 +188,17 @@ function draw() {
     let detail = document.createElement("small");
     detail.textContent = nodeSummary(s);
     el.title = nodeSummary(s);
+    if (s.type !== "结束") {
+      el.draggable = true;
+      el.title += " · 拖动排序，或点击后设置序号";
+      el.ondragstart = (e) => {
+        movingStep = s.id;
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", s.id);
+        el.classList.add("moving");
+      };
+      el.ondragend = clearMove;
+    }
     el.append(detail);
     $("nodes").append(el);
     if (i < steps.length - 1) path(`M241 ${y + 82} V${y + 112}`);
@@ -296,13 +317,77 @@ function draw() {
     }
   });
 }
+function lastMovePosition() {
+  return steps.length - (steps.at(-1)?.type === "结束" ? 1 : 0);
+}
+function moveStep(id, position) {
+  const from = steps.findIndex(s => s.id === id);
+  if (from < 0 || steps[from].type === "结束") return;
+  const max = lastMovePosition();
+  if (!Number.isInteger(position) || position < 1 || position > max) {
+    $("status").textContent = "请输入 1 到 " + max + " 之间的整数序号。";
+    return;
+  }
+  const next = steps.slice();
+  next.splice(position - 1, 0, ...next.splice(from, 1));
+  // Preserve each loop's target by identity, including across a renumbering.
+  function brokenLoops(list) {
+    const invalid = new Set();
+    let first = 0;
+    list.forEach((step, i) => {
+      if (step.type !== "循环") return;
+      const start = list.findIndex(s => s.id === step.targetId);
+      if (start < first || start >= i || list[start].type === "结束") invalid.add(step);
+      first = i + 1;
+    });
+    return invalid;
+  }
+  const existing = brokenLoops(steps);
+  if ([...brokenLoops(next)].some(loop => !existing.has(loop))) {
+    $("status").textContent = "移动会使循环起点失效或跨越另一循环，请先调整循环范围。";
+    return;
+  }
+  steps = next;
+  selectNode(id);
+  $("nodes").querySelector(".selected")?.scrollIntoView({ block: "nearest" });
+  $("status").textContent = "已移至第 " + position + " 步，请核对循环范围。";
+}
+let movingStep = null;
+const dropLine = document.createElement("div");
+dropLine.className = "drop-line";
+function clearMove() {
+  movingStep = null;
+  dropLine.remove();
+  $("nodes").querySelector(".moving")?.classList.remove("moving");
+}
+function dropSlot(e) {
+  const y = e.clientY - $("canvas").getBoundingClientRect().top;
+  return Math.max(0, Math.min(lastMovePosition(), Math.round((y - 81) / 112)));
+}
+$("viewport").ondragover = e => {
+  if (!movingStep) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+  dropLine.style.top = (81 + dropSlot(e) * 112) + "px";
+  $("canvas").append(dropLine);
+};
+$("viewport").ondragleave = e => {
+  if (!$("viewport").contains(e.relatedTarget)) dropLine.remove();
+};
+$("viewport").ondrop = e => {
+  if (!movingStep) return;
+  e.preventDefault();
+  const id = movingStep, slot = dropSlot(e);
+  clearMove();
+  moveStep(id, slot + (steps.findIndex(s => s.id === id) < slot ? 0 : 1));
+};
 function palette() {
   types.forEach((t) => {
     let b = document.createElement("button");
     b.textContent = "+ " + t;
     b.onclick = () => {
       let i = steps.findIndex((s) => s.id === selected);
-      if (i < 0) i = steps.length - 1;
+      if (selected !== BEGIN && i < 0) i = steps.length - 1;
       if (steps[i]?.type !== "结束") i++;
       let s = blank(t);
       if (t === "循环") {
@@ -312,7 +397,7 @@ function palette() {
         s.targetId = first < i ? steps[first].id : null;
       }
       steps.splice(Math.max(0, i), 0, s);
-      selected = s.id;
+      selected = selectionAnchor = s.id;
       selectedIds = new Set([s.id]);
       render();
     };
@@ -359,7 +444,7 @@ function pasteStep() {
   let indices = steps
       .map((s, i) => (selectedIds.has(s.id) ? i : -1))
       .filter((i) => i >= 0),
-    i = indices.length ? Math.max(...indices) + 1 : steps.length;
+    i = selected === BEGIN ? 0 : indices.length ? Math.max(...indices) + 1 : steps.length;
   if (i > 0 && steps[i - 1]?.type === "结束") i--;
   let copies = JSON.parse(JSON.stringify(stepClipboard)),
     ids = new Map(copies.map((s) => [s.id, crypto.randomUUID()]));

@@ -389,7 +389,29 @@ function renderTable() {
   $("inspectorTitle").textContent = s
     ? "第 " + (steps.indexOf(s) + 1) + " 步 · " + s.type
     : "选择一个工步";
+  if (selected === BEGIN) {
+    $("inspectorTitle").textContent = "开始 · 插入到最前面";
+    $("rows").textContent = "点击左侧工步或使用粘贴，新工步将放在第 1 步之前。";
+  }
   if (!s) return;
+  if (s.type !== "结束") {
+    const order = document.createElement("form");
+    order.className = "step-order";
+    order.innerHTML = '<label for="stepPosition">移至第</label><input id="stepPosition" type="number" min="1" required><span>步</span><button>移动</button>';
+    const input = order.querySelector("input");
+    input.max = lastMovePosition();
+    input.value = steps.indexOf(s) + 1;
+    order.onsubmit = e => {
+      e.preventDefault();
+      moveStep(s.id, input.valueAsNumber);
+      if (steps.indexOf(s) + 1 !== input.valueAsNumber) {
+        input.setCustomValidity($("status").textContent);
+        input.reportValidity();
+      }
+    };
+    input.oninput = () => input.setCustomValidity("");
+    $("rows").append(order);
+  }
   function field(label, key, options) {
     let l = document.createElement("label");
     l.textContent = label;

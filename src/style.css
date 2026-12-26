@@ -785,3 +785,24 @@ header .muted {
 .cutoff-editor button:hover { background: #c6ebe4; }
 #rows .cutoff-editor label { width: 100%; }
 #rows .cutoff-editor small { flex-basis: 100%; }
+
+#beginNode { color: #244665; font-weight: 600; }
+#beginNode:hover, #beginNode.selected { background: #eaf4ff; }
+.block[draggable="true"] { cursor: grab; user-select: none; }
+.block.moving { opacity: .45; }
+.drop-line {
+  position: absolute;
+  left: var(--card-left);
+  width: var(--card-width);
+  height: 4px;
+  border-radius: 3px;
+  background: #126ce2;
+  pointer-events: none;
+  z-index: 5;
+}
+.step-order {
+  display: grid;
+  grid-template-columns: auto minmax(52px, 1fr) auto auto;
+  gap: 7px;
+  align-items: center;
+}
